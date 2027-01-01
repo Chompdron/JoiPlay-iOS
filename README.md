@@ -23,6 +23,7 @@ Además, en iOS:
 - Partidas: abrir el juego en una partida, importar, exportar y copias automáticas.
 - Accesos directos a un juego con la app Atajos.
 - Biblioteca con búsqueda y orden por título, fecha o veces jugado.
+- Abrir la carpeta de un juego en la app Archivos.
 - Exportar un juego con sus partidas a un `.jgp`, el mismo formato que usa JoiPlay en Android.
 - Importar ZIP, 7z, RAR, APK, JGP y carpetas, también con contraseña.
 - Añadir parches, traducciones o mods encima de un juego sin perder el resto de sus archivos.
@@ -34,7 +35,7 @@ Diferencias con Android:
 - El renderizador antiguo solo existe hasta Ren'Py 8.3.
 - No hay animaciones Live2D: su biblioteca es propietaria y los motores de iOS no la llevan.
 - Los juegos no tienen conexión a internet salvo que se active en sus ajustes.
-- En el iPad, el ajuste de pantalla horizontal o vertical no la gira, porque iPadOS no lo permite. El juego se ve entero, con bandas negras si hace falta.
+- En el iPad, el ajuste de orientación no gira la pantalla, porque iPadOS no lo permite. El juego se ve entero, con bandas negras hasta que giras el iPad.
 
 ## Compilar
 
