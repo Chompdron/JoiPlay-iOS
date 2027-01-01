@@ -141,7 +141,8 @@ final class WebGameViewController: UIViewController, GameScreen, WKUIDelegate, W
     }
 
     func sendKey(code: Int, down: Bool) {
-        if let key = AndroidKey(code: code) { send(key: key.jsKey, code: key.jsCode, keyCode: key.jsKeyCode, down: down) }
+        guard let key = AndroidKey(code: code) else { return }
+        runWithKey("send(type);", key: key.jsKey, known: key, type: down ? "keydown" : "keyup")
     }
 
     /// Para los juegos que leen el teclado sin tener un campo de texto, como los de Flash.
@@ -152,27 +153,33 @@ final class WebGameViewController: UIViewController, GameScreen, WKUIDelegate, W
         }
     }
 
-    /// Pulsa y suelta una tecla. Muchos juegos miran el teclado una vez por fotograma.
+    /// Pulsa y suelta una tecla. Muchos juegos miran el teclado una vez por fotograma: no se suelta hasta
+    /// que han pasado varios, por lento que vaya el juego. Las teclas siguientes esperan su turno.
     private func tap(key: String, code: Int?) {
-        let known = code.flatMap { AndroidKey(code: $0) }
-        send(key: key, code: known?.jsCode ?? "", keyCode: known?.jsKeyCode ?? 0, down: true)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
-            self?.send(key: key, code: known?.jsCode ?? "", keyCode: known?.jsKeyCode ?? 0, down: false)
-        }
+        runWithKey("""
+        const frames = async (count) => { while (count-- > 0) await new Promise(requestAnimationFrame); };
+        window.joiplayTyping = (window.joiplayTyping || Promise.resolve()).then(async () => {
+          send('keydown');
+          await Promise.all([frames(3), new Promise(done => setTimeout(done, 100))]);
+          send('keyup');
+          await frames(2);
+        });
+        """, key: key, known: code.flatMap { AndroidKey(code: $0) })
     }
 
     /// Los juegos escuchan en `document`: el evento sale del elemento activo para que suba hasta él.
-    private func send(key: String, code: String, keyCode: Int, down: Bool) {
-        let script = """
-        (function() {
-          var e = new KeyboardEvent(type, {key: key, code: code, bubbles: true, cancelable: true});
-          Object.defineProperty(e, 'keyCode', {get: function() { return keyCode; }});
-          Object.defineProperty(e, 'which', {get: function() { return keyCode; }});
+    private func runWithKey(_ script: String, key: String, known: AndroidKey?, type: String = "") {
+        let send = """
+        const send = (type) => {
+          const e = new KeyboardEvent(type, {key: key, code: code, bubbles: true, cancelable: true});
+          Object.defineProperty(e, 'keyCode', {get: () => keyCode});
+          Object.defineProperty(e, 'which', {get: () => keyCode});
           (document.activeElement || document.body || document).dispatchEvent(e);
-        })();
+        };
+
         """
-        webView.callAsyncJavaScript(script, arguments: [
-            "type": down ? "keydown" : "keyup", "key": key, "code": code, "keyCode": keyCode,
+        webView.callAsyncJavaScript(send + script, arguments: [
+            "type": type, "key": key, "code": known?.jsCode ?? "", "keyCode": known?.jsKeyCode ?? 0,
         ], in: nil, in: .page, completionHandler: nil)
     }
 }

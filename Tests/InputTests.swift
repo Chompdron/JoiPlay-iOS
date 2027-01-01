@@ -73,15 +73,51 @@ final class InputTests: TemporaryFolderTestCase {
         var game = Game(title: "Web", id: "web", folder: folder.path, type: "html")
         XCTAssertEqual(WebGameViewController.entryPath(for: game), "Mi juego #1.html")
         game.execFile = "Mi juego #1.html"
-        let controller = WebGameViewController(
-            request: RuntimeLaunchRequest(game: game, settings: .defaults()),
-            page: WebGamePage(path: WebGameViewController.entryPath(for: game)))
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
-        window.rootViewController = controller
-        window.isHidden = false
+        let (controller, window) = try open(game)
+        defer { window.isHidden = true }
         try await waitForTitle("listo", in: controller.webView)
         controller.sendKey(code: 52, down: true)
         try await waitForTitle("tecla 88 x", in: controller.webView)
+    }
+
+    /// El juego mira el teclado una vez por fotograma, y cada fotograma dura más que una pulsación corta.
+    @MainActor
+    func testTypedKeysReachSlowWebGames() async throws {
+        try write("index.html", """
+        <html><body><script>
+        var down = false, before = false, count = 0;
+        document.addEventListener('keydown', function(e) { if (e.key == 'l') down = true; });
+        document.addEventListener('keyup', function(e) { if (e.key == 'l') down = false; });
+        function frame() {
+          var start = performance.now();
+          while (performance.now() - start < 150) {}
+          if (down && !before) document.title = 'pulsada ' + (++count);
+          before = down;
+          requestAnimationFrame(frame);
+        }
+        document.title = 'listo';
+        frame();
+        </script></body></html>
+        """)
+        let (controller, window) = try open(Game(title: "Web", id: "web", folder: folder.path, type: "html"))
+        defer { window.isHidden = true }
+        try await waitForTitle("listo", in: controller.webView)
+        let keyboard = try XCTUnwrap(controller.view.subviews.compactMap { $0 as? KeyboardInputView }.first)
+        keyboard.insertText("ll")
+        try await waitForTitle("pulsada 2", in: controller.webView)
+    }
+
+    /// La ventana tiene que estar a la vista: si no, la página no dibuja fotogramas.
+    @MainActor
+    private func open(_ game: Game) throws -> (WebGameViewController, UIWindow) {
+        let controller = WebGameViewController(
+            request: RuntimeLaunchRequest(game: game, settings: .defaults()),
+            page: WebGamePage(path: WebGameViewController.entryPath(for: game)))
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = controller
+        window.isHidden = false
+        return (controller, window)
     }
 
     @MainActor
