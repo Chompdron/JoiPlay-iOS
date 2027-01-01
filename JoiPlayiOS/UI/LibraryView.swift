@@ -12,7 +12,8 @@ struct LibraryView: View {
     @State private var selected: Game?
 
     private var games: [Game] {
-        search.isEmpty ? appState.games : appState.games.filter { $0.title.localizedStandardContains(search) }
+        let found = search.isEmpty ? appState.games : appState.games.filter { $0.title.localizedStandardContains(search) }
+        return appState.settings.librarySort.sort(found)
     }
 
     var body: some View {
@@ -31,6 +32,11 @@ struct LibraryView: View {
             .navigationTitle("JoiPlay")
             .navigationDestination(item: $selected) { GameDetailView(gameID: $0.id) }
             .toolbar {
+                Menu("Ordenar", systemImage: "arrow.up.arrow.down") {
+                    SwiftUI.Picker("Ordenar", selection: $appState.settings.librarySort) {
+                        ForEach(LibrarySort.allCases) { Text($0.title).tag($0) }
+                    }
+                }
                 Menu("Añadir", systemImage: "plus") {
                     Button("Archivo comprimido", systemImage: "doc.zipper") { pick(.files) }
                     Button("Carpeta", systemImage: "folder") { pick(.folder) }

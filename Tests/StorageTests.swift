@@ -36,6 +36,24 @@ final class StorageTests: TemporaryFolderTestCase {
         XCTAssertEqual(try GameMapStore.decode(data), [game])
     }
 
+    func testLibrarySort() {
+        func game(_ title: String, _ date: Int64?, _ count: Int?) -> Game {
+            var game = Game(title: title, id: title, folder: "/x", type: "renpy")
+            game.date = date
+            game.playCount = count
+            return game
+        }
+        let games = [game("Cielo 10", 1, 5), game("bosque", nil, nil), game("Cielo 2", 3, 5)]
+        XCTAssertEqual(LibrarySort.title.sort(games).map(\.title), ["bosque", "Cielo 2", "Cielo 10"])
+        XCTAssertEqual(LibrarySort.newest.sort(games).map(\.title), ["Cielo 2", "Cielo 10", "bosque"])
+        XCTAssertEqual(LibrarySort.mostPlayed.sort(games).map(\.title), ["Cielo 2", "Cielo 10", "bosque"])
+
+        var settings = Settings.defaults()
+        XCTAssertEqual(settings.librarySort, .title)
+        settings.librarySort = .mostPlayed
+        XCTAssertEqual(settings.librarySort, .mostPlayed)
+    }
+
     func testGameMapReadsTheFirstIOSVersion() throws {
         let json = #"{"demo":{"title":"Demo","id":"demo","folder":"/x","type":"html"}}"#
         XCTAssertEqual(try GameMapStore.decode(Data(json.utf8)).map(\.id), ["demo"])

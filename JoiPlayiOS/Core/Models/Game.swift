@@ -31,3 +31,31 @@ struct Game: Codable, Identifiable, Hashable {
 
     var isRenPy: Bool { type.hasPrefix("renpy") }
 }
+
+enum LibrarySort: String, CaseIterable, Identifiable {
+    case title, newest, mostPlayed
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .title: return "Título"
+        case .newest: return "Añadidos hace poco"
+        case .mostPlayed: return "Más jugados"
+        }
+    }
+
+    /// Con la misma fecha o las mismas veces, por título.
+    func sort(_ games: [Game]) -> [Game] {
+        func rank(_ game: Game) -> Int64 {
+            switch self {
+            case .title: return 0
+            case .newest: return game.date ?? 0
+            case .mostPlayed: return Int64(game.playCount ?? 0)
+            }
+        }
+        return games.sorted {
+            rank($0) == rank($1) ? $0.title.localizedStandardCompare($1.title) == .orderedAscending : rank($0) > rank($1)
+        }
+    }
+}

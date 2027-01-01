@@ -97,6 +97,12 @@ struct Settings: Codable, Hashable {
         set { app["screenTimeout"] = .int(newValue) }
     }
 
+    /// Android guarda en `sort` el texto traducido de su menú, así que aquí la clave es otra.
+    var librarySort: LibrarySort {
+        get { app["library_sort"].flatMap { LibrarySort(rawValue: $0.stringValue) } ?? .title }
+        set { app["library_sort"] = .string(newValue.rawValue) }
+    }
+
     init() {}
 
     init(from decoder: Decoder) throws {
