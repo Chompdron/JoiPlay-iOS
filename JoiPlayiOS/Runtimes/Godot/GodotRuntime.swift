@@ -171,11 +171,16 @@ struct GodotLibrary {
     }
 
     /// El simulador no tiene los gráficos que pide el renderizador normal de Godot 4.
-    private static func driver(for engine: GodotEngine, compatibility: Bool) -> [String] {
+    private static var isSimulator: Bool {
         #if targetEnvironment(simulator)
-        let compatibility = true
+        return true
+        #else
+        return false
         #endif
-        guard compatibility else { return [] }
+    }
+
+    private static func driver(for engine: GodotEngine, compatibility: Bool) -> [String] {
+        guard compatibility || isSimulator else { return [] }
         return engine.major >= 4
             ? ["--rendering-method", "gl_compatibility", "--rendering-driver", "opengl3"]
             : ["--video-driver", "GLES2"]

@@ -73,7 +73,9 @@ final class InputTests: TemporaryFolderTestCase {
         var game = Game(title: "Web", id: "web", folder: folder.path, type: "html")
         XCTAssertEqual(WebGameViewController.entryPath(for: game), "Mi juego #1.html")
         game.execFile = "Mi juego #1.html"
-        let controller = WebGameViewController(request: RuntimeLaunchRequest(game: game, settings: .defaults()))
+        let controller = WebGameViewController(
+            request: RuntimeLaunchRequest(game: game, settings: .defaults()),
+            page: WebGamePage(path: WebGameViewController.entryPath(for: game)))
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         window.rootViewController = controller
         window.isHidden = false

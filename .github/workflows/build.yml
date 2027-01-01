@@ -44,6 +44,12 @@ jobs:
       MOTORES: ${{ inputs.motores || (matrix.trabajo == 'motores' && '8.4.1 8.6.2' || '') }}
     steps:
       - uses: actions/checkout@v7
+      # El simulador de iOS 27.0 deja colgados los Mac de esta imagen y el de 27.2 no:
+      # https://github.com/actions/runner-images/issues/15374
+      - run: |
+          xcode=/Applications/Xcode_27.2.app
+          if [ -d "$xcode" ]; then sudo xcode-select -s "$xcode"; fi
+          xcodebuild -version
       # Se guarda en cuanto están listos, aunque después falle la compilación o una prueba.
       - id: cache
         uses: actions/cache/restore@v6

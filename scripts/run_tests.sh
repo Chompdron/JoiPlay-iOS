@@ -39,7 +39,6 @@ done
 
 xcodegen generate --quiet
 simulator="$(python3 scripts/pick_simulator.py "${SIMULADOR:-}")"
-xcrun simctl boot "$simulator" 2>/dev/null || true
 
 rm -rf dist/unitarias.xcresult dist/juego.xcresult dist/capturas dist/registros
 touch build/inicio 2>/dev/null || { mkdir -p build; touch build/inicio; }
@@ -51,6 +50,10 @@ limits=(-test-timeouts-enabled YES -default-test-execution-time-allowance "${LIM
 paso() { echo "== $* ($(date +%H:%M:%S), carga $(sysctl -n vm.loadavg))"; }
 paso "compilar"
 xcodebuild build-for-testing -quiet "${common[@]}"
+# No antes: al arrancar, el simulador ocupa todo el procesador durante un rato.
+paso "arrancar el simulador"
+xcrun simctl boot "$simulator" 2>/dev/null || true
+xcrun simctl bootstatus "$simulator" -b >/dev/null
 
 status=0
 paso "pruebas unitarias"
@@ -58,7 +61,6 @@ xcodebuild test-without-building "${common[@]}" "${limits[@]}" -only-testing:Joi
     -resultBundlePath dist/unitarias.xcresult || status=1
 
 paso "preparar los juegos"
-xcrun simctl bootstatus "$simulator" -b >/dev/null
 xcrun simctl install "$simulator" build/tests/Build/Products/Debug-iphonesimulator/JoiPlay.app
 data="$(xcrun simctl get_app_container "$simulator" net.joiplay.ios data)"
 python3 scripts/make_demo_games.py "$data" Vendor/.cache/TheQuestionDemo.zip Vendor/Engines/*.zip
