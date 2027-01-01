@@ -40,8 +40,16 @@ struct LauncherView: View {
         }
     }
 
-    private func isPresent<T>(_ item: Binding<T?>) -> Binding<Bool> {
-        Binding { item.wrappedValue != nil } set: { if !$0 { item.wrappedValue = nil } }
+    /// SwiftUI cierra los avisos en mitad de una actualización de la vista, cuando no se puede publicar nada:
+    /// el cambio espera su turno, y no borra otro aviso que haya salido mientras tanto.
+    private func isPresent<T: Identifiable>(_ item: Binding<T?>) -> Binding<Bool> {
+        let shown = item.wrappedValue?.id
+        return Binding { item.wrappedValue != nil } set: { presented in
+            guard !presented else { return }
+            DispatchQueue.main.async {
+                if item.wrappedValue?.id == shown { item.wrappedValue = nil }
+            }
+        }
     }
 }
 

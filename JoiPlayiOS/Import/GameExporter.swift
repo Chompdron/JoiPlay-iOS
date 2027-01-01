@@ -35,7 +35,10 @@ enum GameExporter {
             added.insert("icon.png")
         }
 
-        let files = GameImporter.files(in: game.folderURL).filter { !added.contains($0.path) }
+        // `_tokens` guarda la clave con la que Ren'Py firma las partidas en este dispositivo: no se comparte.
+        let files = GameImporter.files(in: game.folderURL).filter {
+            !added.contains($0.path) && !$0.path.hasPrefix("_tokens/") && !$0.path.hasPrefix("_backups/")
+        }
         let total = Double(max(files.reduce(0) { $0 + $1.size }, 1))
         var done = 0
         for file in files {

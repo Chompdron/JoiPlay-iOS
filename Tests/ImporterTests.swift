@@ -86,12 +86,18 @@ final class ImporterTests: TemporaryFolderTestCase {
             "game/script.rpy": "label start:\n    return\n", "game/vacio.txt": "", "saves/1-1-LT1.save": "partida",
         ])
         try Data("tilde".utf8).write(to: game.folderURL.appendingPathComponent("game/año.png"))
+        let files = GameImporter.files(in: game.folderURL)
+        XCTAssertEqual(files.count, 4)
+        let keys = game.folderURL.appendingPathComponent("_tokens")
+        try FileManager.default.createDirectory(at: keys, withIntermediateDirectories: true)
+        try Data("signing-key".utf8).write(to: keys.appendingPathComponent("security_keys.txt"))
         let package = try GameExporter.export(game) { _, _ in }
         defer { GameExporter.clean() }
         XCTAssertEqual(package.lastPathComponent, "\(game.id).jgp")
         // Android distingue una ñ de una n con su tilde aparte.
         let names = try ArchiveExtractor.listZipEntries(at: package).map { Array($0.name.utf8) }
         XCTAssertTrue(names.contains(Array("game/a\u{F1}o.png".utf8)))
+        XCTAssertFalse(names.contains(Array("_tokens/security_keys.txt".utf8)), "se exporta la clave de las partidas")
 
         let copy = try GameImporter.importItem(at: package) { _, _ in }
         imported.append(copy)
@@ -99,8 +105,6 @@ final class ImporterTests: TemporaryFolderTestCase {
         XCTAssertEqual(copy.title, game.title)
         XCTAssertEqual(copy.type, game.type)
         XCTAssertEqual(copy.version, game.version)
-        let files = GameImporter.files(in: game.folderURL)
-        XCTAssertEqual(files.count, 4)
         for file in files {
             XCTAssertEqual(try Data(contentsOf: copy.folderURL.appendingPathComponent(file.path)),
                            try Data(contentsOf: file.url), file.path)

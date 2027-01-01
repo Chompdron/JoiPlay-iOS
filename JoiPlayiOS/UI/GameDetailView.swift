@@ -50,7 +50,7 @@ struct GameDetailView: View {
                 }
             }
             if game.isRenPy { tools(game) }
-            Section("Información") {
+            Section {
                 LabeledContent("Tipo", value: game.typeName)
                 if let version = game.version { LabeledContent("Versión", value: version) }
                 if game.isRenPy { RenPyEngineInfo(game: game) }
@@ -59,6 +59,10 @@ struct GameDetailView: View {
                 if let folder = URL(string: "shareddocuments://" + game.folderURL.path(percentEncoded: true)) {
                     Button("Abrir la carpeta en Archivos", systemImage: "folder") { openURL(folder) }
                 }
+            } header: {
+                Text("Información")
+            } footer: {
+                Text("Si Archivos no entra en la carpeta a la primera, vuelve aquí y pulsa otra vez.")
             }
             Section {
                 ShortcutsLink()
