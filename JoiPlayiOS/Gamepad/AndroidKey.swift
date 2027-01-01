@@ -7,6 +7,8 @@ struct AndroidKey: Equatable {
     static let down = 20
     static let left = 21
     static let right = 22
+    static let enter = 66
+    static let backspace = 67
     static let home = 122
 
     let name: String
@@ -45,6 +47,17 @@ struct AndroidKey: Equatable {
         }
     }
 
+    /// Tecla que escribe ese carácter sin acentos ni símbolos.
+    static func code(for character: Character) -> Int? {
+        guard let value = character.lowercased().unicodeScalars.first?.value, character.unicodeScalars.count == 1 else { return nil }
+        switch value {
+        case 97...122: return Int(value) - 97 + 29
+        case 48...57: return Int(value) - 48 + 7
+        case 32: return 62
+        default: return nil
+        }
+    }
+
     /// Teclas que se pueden asignar a un botón del mando.
     static let assignable: [Int] = [66, 62, 111, 113, 59, 57, 61, 67, 92, 93, 122, 123, up, down, left, right]
         + Array(29...54) + Array(7...16) + Array(131...142)
@@ -61,8 +74,8 @@ struct AndroidKey: Equatable {
         60: .init("Mayús derecha", "Shift", "ShiftRight", 16, scancode: 229),
         61: .init("Tabulador", "Tab", "Tab", 9, sdl: 9, scancode: 43),
         62: .init("Espacio", " ", "Space", 32, sdl: 32, scancode: 44),
-        66: .init("Intro", "Enter", "Enter", 13, sdl: 13, scancode: 40),
-        67: .init("Retroceso", "Backspace", "Backspace", 8, sdl: 8, scancode: 42),
+        enter: .init("Intro", "Enter", "Enter", 13, sdl: 13, scancode: 40),
+        backspace: .init("Retroceso", "Backspace", "Backspace", 8, sdl: 8, scancode: 42),
         92: .init("Re Pág", "PageUp", "PageUp", 33, scancode: 75),
         93: .init("Av Pág", "PageDown", "PageDown", 34, scancode: 78),
         111: .init("Esc", "Escape", "Escape", 27, sdl: 27, scancode: 41),

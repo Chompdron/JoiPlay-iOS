@@ -44,21 +44,21 @@ final class RenPyTests: TemporaryFolderTestCase {
 
     func testDefaultOptionsMatchAndroid() {
         let settings = Settings.defaults()
-        let environment = RenPyEnvironment.variables(for: settings, patches: nil)
+        let environment = RenPyEnvironment.variables(for: settings, engine: "8.6.2", patches: nil)
         XCTAssertEqual(environment["JOIPLAY_AUTOSAVE"], "0")
         XCTAssertEqual(environment["JOIPLAY_CHEATS"], "1")
         XCTAssertEqual(environment["RENPY_GL_VSYNC"], "1")
         XCTAssertEqual(environment["RENPY_RENDERER"], .some(nil))
         XCTAssertEqual(environment["RENPY_RECOMPILE"], .some(nil))
         XCTAssertEqual(RenPyEnvironment.variant(for: settings), "medium tablet touch")
-        XCTAssertEqual(RenPyOrientation(settings: settings), .landscape)
+        XCTAssertEqual(RenPyEnvironment.orientation(for: settings), .landscape)
     }
 
     func testOptionsReachTheEngine() {
         var settings = Settings.defaults()
         for option in RenPyOption.android { settings.renpy[option.key] = .bool(!option.defaultValue) }
         settings.renpy["renpy_orientation"] = .string("portrait")
-        let environment = RenPyEnvironment.variables(for: settings, patches: folder)
+        let environment = RenPyEnvironment.variables(for: settings, engine: "8.6.2", patches: folder)
         XCTAssertEqual(environment["JOIPLAY_AUTOSAVE"], "1")
         XCTAssertEqual(environment["JOIPLAY_CHEATS"], "0")
         XCTAssertEqual(environment["RENPY_GL_VSYNC"], "0")
@@ -66,13 +66,13 @@ final class RenPyTests: TemporaryFolderTestCase {
         XCTAssertEqual(environment["RENPY_RECOMPILE"], "1")
         XCTAssertEqual(environment["RENPY_PATCHPATH"], folder.path)
         XCTAssertEqual(RenPyEnvironment.variant(for: settings), "small phone touch")
-        XCTAssertEqual(RenPyOrientation(settings: settings).bridgeMode, 3)
+        XCTAssertEqual(RenPyEnvironment.orientation(for: settings).bridgeMode, 3)
     }
 
     func testSafeModeDisablesCheats() {
         var settings = Settings.defaults()
         settings.renpy["renpy_safe_mode"] = .bool(true)
-        XCTAssertEqual(RenPyEnvironment.variables(for: settings, patches: nil)["JOIPLAY_CHEATS"], "0")
+        XCTAssertEqual(RenPyEnvironment.variables(for: settings, engine: "8.6.2", patches: nil)["JOIPLAY_CHEATS"], "0")
     }
 
     // MARK: Herramientas

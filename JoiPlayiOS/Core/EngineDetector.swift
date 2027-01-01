@@ -41,6 +41,8 @@ enum EngineDetector {
         if exists("libpanda.dll") { return "panda3d" }
         if hasExtension("rpf") { return "rage" }
         if hasExtension("grp") { return "buildengine" }
+        // También encuentra el paquete que va dentro del ejecutable, que Android no mira.
+        if let pack = GodotPack.find(in: folder) { return pack.major >= 4 ? "godot4" : "godot3" }
         if hasExtension("pck") { return "godot" }
         if exists("gdx.dll", "gdx64.dll") { return "libgdx" }
         if exists("live.dll") { return "livemaker" }

@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Pruebas en el simulador de iPhone: las unitarias y una que juega a «The Question» con cada motor.
+# Pruebas en el simulador de iPhone: las unitarias, las que juegan a «The Question» con cada motor de
+# Ren'Py (PlayTests) y las que abren un juego mínimo con los demás motores (EngineTests).
 # Necesita un Mac con Apple Silicon. Deja en dist/ los resultados y las capturas.
 #
 # Uso: scripts/run_tests.sh [versiones de Ren'Py...]   (las mismas que fetch_engines.sh)
-# Con SOLO="testScreens ..." ejecuta esas pruebas de PlayTests y no todas, y con SIMULADOR="iPad" usa
-# ese modelo.
+# Con SOLO="EngineTests PlayTests/testScreens ..." ejecuta esas pruebas de la interfaz y no todas, y con
+# SIMULADOR="iPad" usa ese modelo.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -52,7 +53,7 @@ xcrun simctl spawn "$simulator" defaults write com.apple.keyboard.preferences \
 chosen=(-only-testing:JoiPlayUITests)
 if [[ -n "${SOLO:-}" ]]; then
     chosen=()
-    for name in $SOLO; do chosen+=("-only-testing:JoiPlayUITests/PlayTests/$name"); done
+    for name in $SOLO; do chosen+=("-only-testing:JoiPlayUITests/$name"); done
 fi
 xcodebuild test-without-building "${common[@]}" "${chosen[@]}" \
     -resultBundlePath dist/juego.xcresult || status=1
@@ -63,7 +64,8 @@ cp -R "$data/Library/Application Support/logs" dist/registros || true
 # Si falla el servicio gráfico del simulador, su informe queda en el Mac.
 find ~/Library/Logs/DiagnosticReports -newer build/inicio \( -name '*Metal*' -o -name 'JoiPlay*' \) \
     -exec cp {} dist/registros/ \; 2>/dev/null || true
-for log in dist/registros/*/renplay_session.log; do
+for log in dist/registros/*/{renplay_session,rpgmaker,godot,godot-consola}.log; do
+    [ -f "$log" ] || continue
     echo "== $log"
     tail -n 20 "$log" || true
 done

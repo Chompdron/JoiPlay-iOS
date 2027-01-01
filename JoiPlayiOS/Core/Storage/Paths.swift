@@ -20,9 +20,13 @@ enum Paths {
     static var gamesRoot: URL { joiplay.appendingPathComponent("games", isDirectory: true) }
     static var screenshots: URL { joiplay.appendingPathComponent("screenshots", isDirectory: true) }
     static var userPatches: URL { joiplay.appendingPathComponent("patches.json") }
+    /// Recursos comunes de RPG Maker, que pone el usuario.
+    static var rtp: URL { joiplay.appendingPathComponent("RTP", isDirectory: true) }
 
     static var engines: URL { applicationSupport.appendingPathComponent("engines", isDirectory: true) }
     static var logs: URL { applicationSupport.appendingPathComponent("logs", isDirectory: true) }
+    /// Lo que los motores nativos generan para cada juego. Se puede borrar.
+    static var runtimes: URL { applicationSupport.appendingPathComponent("runtimes", isDirectory: true) }
     static var backups: URL { applicationSupport.appendingPathComponent("backups", isDirectory: true) }
     static var multipersistent: URL {
         applicationSupport.appendingPathComponent("multipersistent", isDirectory: true)
@@ -42,13 +46,12 @@ enum Paths {
 
     static func bootstrap() throws {
         let fm = FileManager.default
-        for dir in [configuration, gamesRoot, engines, logs, backups, multipersistent] {
+        for dir in [configuration, gamesRoot, rtp, engines, runtimes, logs, backups, multipersistent] {
             try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         }
-        // Los motores descomprimidos se pueden regenerar: no van a la copia de iCloud.
-        var engines = Self.engines
+        // Lo que se puede regenerar no va a la copia de iCloud.
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
-        try engines.setResourceValues(values)
+        for var dir in [engines, runtimes] { try dir.setResourceValues(values) }
     }
 }

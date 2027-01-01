@@ -1,7 +1,8 @@
 import RenPlayCore
 import SwiftUI
 
-/// Registros de Ren'Py: la sesión (`renplay_session.log`), `log.txt` y, si ha fallado, `traceback.txt`.
+/// Registros de los motores nativos. En Ren'Py, la sesión (`renplay_session.log`), `log.txt` y, si ha
+/// fallado, `traceback.txt`.
 struct LogsView: View {
     @EnvironmentObject private var appState: AppState
     let game: Game

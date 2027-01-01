@@ -47,7 +47,7 @@ struct RenPyLaunch {
 final class RenPyLauncher {
     private let catalog: RenPyEngineCatalog
     private var overlayWindow: GameOverlayWindow?
-    private var splashWindow: LaunchSplashWindow?
+    private let stage = GameStage()
     private var overlayTimer: Timer?
     private var gameWindowSeenAt: CFTimeInterval?
 
@@ -75,18 +75,12 @@ final class RenPyLauncher {
         }
         status("Abriendo \(game.title)…")
 
+        try NativeEngine.claim("Ren'Py")
         renplay_capture_window_scene()
-        showSplash(for: launch)
-        await rotate(to: RenPyOrientation(settings: launch.settings))
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Never, Error>) in
-            // Con un Timer y no con GCD: mientras el motor bloquea este hilo, SDL sigue atendiendo
-            // el run loop, y así la cola principal (teclado, UIKit) también avanza.
-            let timer = Timer(timeInterval: 0.18, repeats: false) { [self] _ in
-                MainActor.assumeIsolated {
-                    continuation.resume(throwing: run(launch, framework: framework, engineRoot: engineRoot))
-                }
-            }
-            RunLoop.main.add(timer, forMode: .common)
+        stage.showSplash(for: game, status: launch.tool?.progressText ?? "Ren'Py \(launch.engine.version)")
+        await GameStage.rotate(to: RenPyEnvironment.orientation(for: launch.settings))
+        throw await GameStage.runOnMainLoop { [self] in
+            run(launch, framework: framework, engineRoot: engineRoot)
         }
     }
 
@@ -163,7 +157,7 @@ final class RenPyLauncher {
         // Como en Android: los parches del usuario en la carpeta JoiPlay sustituyen a los de la app.
         let userPatches = FileManager.default.fileExists(atPath: Paths.userPatches.path)
         let patches = userPatches ? Paths.userPatches : RenPyTool.resource("patches.json")
-        for (name, value) in RenPyEnvironment.variables(for: settings, patches: patches) {
+        for (name, value) in RenPyEnvironment.variables(for: settings, engine: launch.engine.version, patches: patches) {
             if let value { setenv(name, value, 1) } else { unsetenv(name) }
         }
         launch.tool?.setEnvironment()
@@ -172,7 +166,7 @@ final class RenPyLauncher {
         if safeMode { renplay_configure_gestures(0, 0, 0, 0, 0, 0, 0) } else { hud.gestures.apply() }
 
         renplay_capture_window_scene()
-        let hidden = hideAppWindows()
+        stage.hideAppWindows()
         installOverlayWhenReady(launch, hud: hud)
 
         let variant = RenPyEnvironment.variant(for: settings)
@@ -210,60 +204,18 @@ final class RenPyLauncher {
             message.count
         )
         RunningGame.end()
-        if code == 0 {
-            // Python y SDL no se pueden volver a iniciar en el mismo proceso.
-            fflush(nil)
-            Darwin._exit(0)
-        }
+        // Python y SDL no se pueden volver a iniciar en el mismo proceso.
+        if code == 0 { NativeEngine.exitApp() }
 
         removeOverlay()
-        dismissSplash(animated: false)
-        renplay_set_preferred_orientation(0)
-        for (window, controller) in hidden {
-            window.rootViewController = controller
-            window.isHidden = false
-            window.makeKeyAndVisible()
-        }
+        stage.restoreApp()
         if code == -4 { return RenPyLaunchError.alreadyRan }
         let detail = String(cString: message)
         return RenPyLaunchError.engine(
             detail.isEmpty ? "El motor se ha cerrado con el código \(code). Mira el registro del juego." : detail)
     }
 
-    /// Gira la pantalla y espera a que termine: si el motor arranca a medio giro, el juego cambia de
-    /// tamaño mientras carga.
-    private func rotate(to orientation: RenPyOrientation) async {
-        renplay_set_preferred_orientation(orientation.bridgeMode)
-        guard orientation != .any, let scene = activeScene else { return }
-        func isReady() -> Bool {
-            let size = scene.effectiveGeometry.coordinateSpace.bounds.size
-            return (size.width > size.height) == (orientation == .landscape)
-        }
-        guard !isReady() else { return }
-        // En un iPad con ventanas la app no puede girar: no hay que esperar para siempre.
-        for _ in 0..<30 where !isReady() { try? await Task.sleep(for: .milliseconds(50)) }
-        try? await Task.sleep(for: .milliseconds(400))
-    }
-
-    private func hideAppWindows() -> [(UIWindow, UIViewController?)] {
-        UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows)
-            .filter { $0 !== overlayWindow && $0 !== splashWindow }
-            .map { window in
-                let controller = window.rootViewController
-                window.rootViewController = nil
-                window.isHidden = true
-                return (window, controller)
-            }
-    }
-
-    // MARK: - Panel y pantalla de carga
-
-    private var activeScene: UIWindowScene? {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        return scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
-    }
+    // MARK: - Panel
 
     private func installOverlayWhenReady(_ launch: RenPyLaunch, hud: HUDPreferences) {
         gameWindowSeenAt = nil
@@ -277,7 +229,7 @@ final class RenPyLauncher {
                 overlayTimer?.invalidate()
                 overlayTimer = nil
                 installOverlay(launch, hud: hud)
-                dismissSplash(animated: true)
+                stage.dismissSplash(animated: true)
             }
         }
         RunLoop.main.add(timer, forMode: .common)
@@ -285,7 +237,7 @@ final class RenPyLauncher {
     }
 
     private func installOverlay(_ launch: RenPyLaunch, hud: HUDPreferences) {
-        guard let scene = activeScene else { return }
+        guard let scene = GameStage.scene else { return }
         let settings = launch.settings
         let safeMode = RenPyOption.safeMode.isOn(in: settings)
         let gamepad = VirtualGamepadView(settings: settings)
@@ -334,125 +286,5 @@ final class RenPyLauncher {
         overlayWindow?.isHidden = true
         overlayWindow?.rootViewController = nil
         overlayWindow = nil
-    }
-
-    private func showSplash(for launch: RenPyLaunch) {
-        guard let scene = activeScene else { return }
-        let window = LaunchSplashWindow(
-            windowScene: scene,
-            title: launch.game.title,
-            status: launch.tool?.progressText ?? "Ren'Py \(launch.engine.version)",
-            artwork: launch.game.iconURL.flatMap { UIImage(contentsOfFile: $0.path) }
-        )
-        window.isHidden = false
-        splashWindow = window
-    }
-
-    private func dismissSplash(animated: Bool) {
-        guard let window = splashWindow else { return }
-        splashWindow = nil
-        UIView.animate(withDuration: animated ? 0.28 : 0) {
-            window.alpha = 0
-        } completion: { _ in
-            window.isHidden = true
-            window.rootViewController = nil
-        }
-    }
-}
-
-/// Tapa la pantalla mientras el motor carga con el hilo principal bloqueado. La barra se mueve con
-/// Core Animation, que no depende de ese hilo.
-private final class LaunchSplashWindow: UIWindow {
-    init(windowScene: UIWindowScene, title: String, status: String, artwork: UIImage?) {
-        super.init(windowScene: windowScene)
-        windowLevel = .statusBar + 5
-        isUserInteractionEnabled = false
-        rootViewController = LaunchSplashViewController(title: title, status: status, artwork: artwork)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-    override var canBecomeKey: Bool { false }
-}
-
-private final class LaunchSplashViewController: UIViewController {
-    private let status: String
-    private let artwork: UIImage?
-    private let indicator = CALayer()
-
-    init(title: String, status: String, artwork: UIImage?) {
-        self.status = status
-        self.artwork = artwork
-        super.init(nibName: nil, bundle: nil)
-        self.title = title
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-    override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
-
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        view.backgroundColor = UIColor(red: 0.06, green: 0.07, blue: 0.10, alpha: 1)
-
-        let image = UIImageView(image: artwork ?? UIImage(systemName: "gamecontroller.fill"))
-        image.tintColor = .white
-        image.contentMode = artwork == nil ? .scaleAspectFit : .scaleAspectFill
-        image.clipsToBounds = true
-        image.layer.cornerRadius = 24
-
-        let titleLabel = UILabel()
-        titleLabel.text = title
-        titleLabel.textColor = .white
-        titleLabel.font = .preferredFont(forTextStyle: .title3)
-        titleLabel.textAlignment = .center
-        titleLabel.numberOfLines = 2
-
-        let statusLabel = UILabel()
-        statusLabel.text = status
-        statusLabel.textColor = UIColor(white: 1, alpha: 0.65)
-        statusLabel.font = .preferredFont(forTextStyle: .footnote)
-        statusLabel.textAlignment = .center
-        statusLabel.numberOfLines = 0
-
-        let bar = UIView()
-        bar.backgroundColor = UIColor(white: 1, alpha: 0.14)
-        bar.layer.cornerRadius = 2
-        bar.layer.masksToBounds = true
-        indicator.frame = CGRect(x: 0, y: 0, width: 76, height: 4)
-        indicator.cornerRadius = 2
-        indicator.backgroundColor = UIColor.systemBlue.cgColor
-        bar.layer.addSublayer(indicator)
-
-        let stack = UIStackView(arrangedSubviews: [image, titleLabel, statusLabel, bar])
-        stack.axis = .vertical
-        stack.alignment = .center
-        stack.spacing = 14
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stack)
-        NSLayoutConstraint.activate([
-            image.widthAnchor.constraint(equalToConstant: 112),
-            image.heightAnchor.constraint(equalToConstant: 112),
-            bar.widthAnchor.constraint(equalToConstant: 200),
-            bar.heightAnchor.constraint(equalToConstant: 4),
-            stack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: view.centerYAnchor),
-            stack.leadingAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 32),
-        ])
-    }
-
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        let slide = CABasicAnimation(keyPath: "position.x")
-        slide.fromValue = 38
-        slide.toValue = 162
-        slide.duration = 0.95
-        slide.autoreverses = true
-        slide.repeatCount = .infinity
-        slide.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        slide.isRemovedOnCompletion = false
-        indicator.add(slide, forKey: "slide")
     }
 }

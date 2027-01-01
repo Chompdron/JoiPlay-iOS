@@ -38,7 +38,7 @@ struct LibraryView: View {
                     }
                 }
                 Menu("Añadir", systemImage: "plus") {
-                    Button("Archivo comprimido", systemImage: "doc.zipper") { pick(.files) }
+                    Button("Archivo", systemImage: "doc.zipper") { pick(.files) }
                     Button("Carpeta", systemImage: "folder") { pick(.folder) }
                     Button("Buscar en la carpeta JoiPlay", systemImage: "arrow.clockwise") { scan() }
                 }
@@ -58,7 +58,7 @@ struct LibraryView: View {
             ContentUnavailableView {
                 Label("Aún no hay juegos", systemImage: "gamecontroller")
             } description: {
-                Text("Añade un juego en ZIP, 7z, RAR, APK o JGP, o copia su carpeta en JoiPlay/games con la app Archivos.")
+                Text("Añade un juego en ZIP, 7z, RAR, APK, JGP, SWF o PCK, o copia su carpeta en JoiPlay/games con la app Archivos.")
             } actions: {
                 Button("Añadir un archivo") { pick(.files) }.buttonStyle(.borderedProminent)
                 Button("Añadir una carpeta") { pick(.folder) }
@@ -160,6 +160,8 @@ extension Game {
         case "rpgmxp": return "RPG Maker XP"
         case "rpgmvx": return "RPG Maker VX"
         case "rpgmvxace": return "RPG Maker VX Ace"
+        case "mkxp-z": return "RPG Maker (mkxp)"
+        case "godot", "godot3", "godot4": return "Godot"
         case "html": return "HTML"
         default: return type.capitalized
         }

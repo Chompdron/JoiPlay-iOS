@@ -46,6 +46,23 @@ final class ImporterTests: TemporaryFolderTestCase {
         XCTAssertNotEqual(first.folder, second.folder)
     }
 
+    func testImportsGamesOfASingleFile() throws {
+        let movie = try write("Mi juego.swf", "FWS")
+        var game = try GameImporter.importItem(at: movie) { _, _ in }
+        imported.append(game)
+        XCTAssertEqual(game.type, "flash")
+        XCTAssertEqual(game.title, "Mi juego")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: game.folder + "/Mi juego.swf"))
+
+        let header = [UInt32(0x4350_4447), 2, 4, 2, 0, 0].reduce(into: Data()) { data, value in
+            withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) }
+        }
+        game = try GameImporter.importItem(at: try write("Aventura.pck", data: header)) { _, _ in }
+        imported.append(game)
+        XCTAssertEqual(game.type, "godot4")
+        XCTAssertEqual(game.title, "Aventura")
+    }
+
     func testImportsAJGPPackage() throws {
         let game = try importZip(named: "paquete.jgp", [
             "manifest.json": #"{"id":"mi.juego","name":"Mi juego","version":"3","description":"","icon":"icono.png","executable":"main.html","type":"html"}"#,

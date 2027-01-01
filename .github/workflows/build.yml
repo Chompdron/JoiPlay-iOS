@@ -9,13 +9,13 @@ on:
       trabajo:
         description: 'Qué ejecutar'
         type: choice
-        options: [todo, ipa, pruebas]
+        options: [todo, ipa, renpy, motores]
         default: todo
       motores:
         description: 'Versiones de Ren''Py separadas por espacios, o "all". Vacío: las habituales.'
         default: ''
       solo:
-        description: 'Pruebas de PlayTests.swift separadas por espacios. Vacío: todas.'
+        description: 'Pruebas de la interfaz separadas por espacios, como EngineTests/testGodot. Vacío: todas.'
         default: ''
       simulador:
         description: 'Modelo para las pruebas, por ejemplo "iPad". Vacío: un iPhone.'
@@ -33,11 +33,15 @@ jobs:
     name: ${{ matrix.trabajo }}
     # macOS 27 con Xcode 27 y los simuladores de iOS 27.
     runs-on: xcode-27
-    timeout-minutes: 35
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        trabajo: ${{ fromJSON(inputs.trabajo == 'ipa' && '["ipa"]' || inputs.trabajo == 'pruebas' && '["pruebas"]' || '["ipa", "pruebas"]') }}
+        # Las pruebas de Ren'Py y las de los demás motores van en Mac distintos, a la vez.
+        trabajo: ${{ fromJSON(contains('ipa renpy motores', inputs.trabajo || 'todo') && format('["{0}"]', inputs.trabajo) || '["ipa", "renpy", "motores"]') }}
+    env:
+      # Para probar los demás motores basta con un Ren'Py de cada versión de Live2D.
+      MOTORES: ${{ inputs.motores || (matrix.trabajo == 'motores' && '8.4.1 8.6.2' || '') }}
     steps:
       - uses: actions/checkout@v7
       # Se guarda en cuanto están listos, aunque después falle la compilación o una prueba.
@@ -47,9 +51,7 @@ jobs:
           path: Vendor/.cache
           key: motores-${{ matrix.trabajo }}-${{ hashFiles('engines.lock', 'scripts/*engines.sh', 'Native/**') }}-${{ inputs.motores }}
           restore-keys: motores-${{ matrix.trabajo }}-
-      - run: scripts/fetch_engines.sh ${{ matrix.trabajo == 'pruebas' && '--demo' || '' }} $MOTORES
-        env:
-          MOTORES: ${{ inputs.motores }}
+      - run: scripts/fetch_engines.sh ${{ matrix.trabajo != 'ipa' && '--demo' || '' }} $MOTORES
       - uses: actions/cache/save@v6
         if: steps.cache.outputs.cache-hit != 'true'
         with:
@@ -60,8 +62,7 @@ jobs:
       - run: defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
       - run: scripts/${{ matrix.trabajo == 'ipa' && 'build_ipa' || 'run_tests' }}.sh $MOTORES
         env:
-          MOTORES: ${{ inputs.motores }}
-          SOLO: ${{ inputs.solo }}
+          SOLO: ${{ inputs.solo || (matrix.trabajo == 'motores' && 'EngineTests' || 'PlayTests') }}
           SIMULADOR: ${{ inputs.simulador }}
       - uses: actions/upload-artifact@v7
         if: always()

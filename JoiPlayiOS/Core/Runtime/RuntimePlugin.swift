@@ -14,11 +14,19 @@ enum BuiltInPlugins {
     /// Los 6 plugins APK de JoiPlay 1.21 + el runtime Web.
     static let all: [RuntimePluginInfo] = renpy + [
         .init(name: "HTML/Web", package: "cyou.joiplay.joiplay", types: WebRuntime.types, version: "1.0.0", available: true),
-        .init(name: "RPG Maker", package: "cyou.joiplay.runtime.rpgmaker", types: ["rpgmxp", "rpgmvx", "rpgmvxace", "mkxp-z"], version: "1.00.00", available: false),
-        .init(name: "Ruffle", package: "cyou.joiplay.runtime.ruffle", types: ["ruffle", "flash"], version: "10000", available: false),
-        .init(name: "Godot 4", package: "cyou.joiplay.runtime.godot4", types: ["godot4"], version: "4.4.1", available: false),
-        .init(name: "Godot 3", package: "cyou.joiplay.runtime.godot3", types: ["godot3"], version: "3.6", available: false),
+        .init(name: "RPG Maker", package: "cyou.joiplay.runtime.rpgmaker", types: RPGMakerRuntime.types, version: "mkxp-z",
+              available: NativeEngine.url(of: "RGSS") != nil),
+        .init(name: "Ruffle", package: "cyou.joiplay.runtime.ruffle", types: RuffleRuntime.types, version: RuffleRuntime.version,
+              available: RuffleRuntime.folder != nil),
+        godot(4, package: "cyou.joiplay.runtime.godot4"),
+        godot(3, package: "cyou.joiplay.runtime.godot3"),
     ]
+
+    private static func godot(_ major: Int, package: String) -> RuntimePluginInfo {
+        let versions = GodotEngine.all.filter { $0.major == major && NativeEngine.url(of: $0.name) != nil }.map(\.version)
+        return .init(name: "Godot \(major)", package: package, types: ["godot\(major)"],
+                     version: versions.joined(separator: ", "), available: !versions.isEmpty)
+    }
 
     /// En iOS hay varios motores de cada rama: se listan los que trae esta compilación.
     private static var renpy: [RuntimePluginInfo] {

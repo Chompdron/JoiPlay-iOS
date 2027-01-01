@@ -16,7 +16,7 @@ struct GameSettingsView: View {
                 Text("Si está desactivado, se usan los de la pestaña Ajustes.")
             }
             Group {
-                if game.isRenPy { RenPySettingsSections(settings: $settings, game: game) }
+                if let engine = EngineSettings(game: game) { engine.sections(settings: $settings, game: game) }
                 GamepadSettingsSections(settings: $settings, canHide: !game.isRenPy)
             }
             .disabled(!isCustom)
@@ -47,14 +47,14 @@ struct RenPySettingsSections: View {
         Section {
             if let game { enginePicker(game) }
             Picker("Pantalla", selection: orientation) {
-                ForEach(RenPyOrientation.allCases) { Text($0.title).tag($0) }
+                ForEach(GameOrientation.allCases) { Text($0.title).tag($0) }
             }
-            ForEach(RenPyOption.android) { OptionToggle(option: $0, settings: $settings) }
+            ForEach(RenPyOption.android, content: toggle)
         } header: {
             Text("Ren'Py")
         }
         Section("Ren'Py en iOS") {
-            ForEach(RenPyOption.iOS) { OptionToggle(option: $0, settings: $settings) }
+            ForEach(RenPyOption.iOS, content: toggle)
         }
     }
 
@@ -72,21 +72,14 @@ struct RenPySettingsSections: View {
         }
     }
 
-    private var orientation: Binding<RenPyOrientation> {
-        Binding { RenPyOrientation(settings: settings) } set: {
-            settings.renpy[RenPyOrientation.key] = .string($0.rawValue)
-        }
+    private func toggle(_ option: RenPyOption) -> some View {
+        SettingToggle(title: option.title, detail: option.detail,
+                      isOn: $settings.flag(\.renpy, option.key, default: option.defaultValue))
     }
-}
 
-private struct OptionToggle: View {
-    let option: RenPyOption
-    @Binding var settings: Settings
-
-    var body: some View {
-        Toggle(isOn: Binding { option.isOn(in: settings) } set: { settings.renpy[option.key] = .bool($0) }) {
-            Text(option.title)
-            if !option.detail.isEmpty { Text(option.detail) }
+    private var orientation: Binding<GameOrientation> {
+        Binding { RenPyEnvironment.orientation(for: settings) } set: {
+            settings.renpy[RenPyEnvironment.orientationKey] = .string($0.rawValue)
         }
     }
 }
@@ -100,9 +93,12 @@ struct GamepadSettingsSections: View {
 
     var body: some View {
         Section("Mando en pantalla") {
-            if canHide { Toggle("Ocultar en los juegos web", isOn: flag("hideGamepad", default: false)) }
-            Toggle("Permitir diagonales", isOn: flag("diagonalMovement", default: true))
-            Toggle("Vibrar al pulsar", isOn: flag("hapticFeedback", default: false))
+            if canHide {
+                SettingToggle(title: "Ocultar al empezar", detail: "También se puede mostrar desde el menú del juego.",
+                              isOn: $settings.flag(\.gamepad, "hideGamepad"))
+            }
+            Toggle("Permitir diagonales", isOn: $settings.flag(\.gamepad, "diagonalMovement", default: true))
+            Toggle("Vibrar al pulsar", isOn: $settings.flag(\.gamepad, "hapticFeedback"))
             slider("Opacidad", key: "btnOpacity", default: 50, range: 10...100)
             slider("Tamaño", key: "btnScale", default: 100, range: 50...200)
             DisclosureGroup("Teclas") {
@@ -115,10 +111,6 @@ struct GamepadSettingsSections: View {
                 }
             }
         }
-    }
-
-    private func flag(_ key: String, default fallback: Bool) -> Binding<Bool> {
-        Binding { settings.gamepad[key]?.boolValue ?? fallback } set: { settings.gamepad[key] = .bool($0) }
     }
 
     private func keyCode(_ key: String) -> Binding<Int> {

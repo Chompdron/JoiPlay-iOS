@@ -1,7 +1,18 @@
 import UIKit
 import WebKit
 
-/// Host WKWebView para los tipos html/rpgmmv/rpgmmz/construct/twine/electron/tyrano.
+/// Página que abre `WebGameViewController`.
+struct WebGamePage {
+    /// Cada dominio tiene su propio almacenamiento.
+    var host = "game"
+    var path: String
+    var userAgent: String?
+    /// Lo que pone la app además de los archivos del juego, por su ruta en la página.
+    var files: [String: Data] = [:]
+    var folders: [String: URL] = [:]
+}
+
+/// Host WKWebView para los tipos html/rpgmmv/rpgmmz/construct/twine/electron/tyrano, y para los de Flash.
 /// Sustituye a `HTMLActivity`/`TyranoActivity` + `shouldInterceptRequest` (html.a).
 final class WebGameViewController: UIViewController, GameScreen, WKUIDelegate, WKNavigationDelegate {
     static let scheme = "joiplay"
@@ -10,13 +21,15 @@ final class WebGameViewController: UIViewController, GameScreen, WKUIDelegate, W
 
     private(set) var webView: WKWebView!
     private let request: RuntimeLaunchRequest
+    private let page: WebGamePage
     private let handler: GameSchemeHandler
     private let inactivity: InactivityMonitor
     private var inactivityTimer: Timer?
 
-    init(request: RuntimeLaunchRequest) {
+    init(request: RuntimeLaunchRequest, page: WebGamePage) {
         self.request = request
-        handler = GameSchemeHandler(folder: request.game.folderURL)
+        self.page = page
+        handler = GameSchemeHandler(folder: request.game.folderURL, files: page.files, folders: page.folders)
         inactivity = InactivityMonitor(minutes: request.settings.screenTimeout)
         super.init(nibName: nil, bundle: nil)
     }
@@ -24,11 +37,8 @@ final class WebGameViewController: UIViewController, GameScreen, WKUIDelegate, W
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    override func loadView() {
-        let root = TouchReportingView()
-        root.onTouch = { [weak self] in self?.inactivity.touch() }
-        view = root
-    }
+    override var prefersStatusBarHidden: Bool { true }
+    override var prefersHomeIndicatorAutoHidden: Bool { true }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
@@ -65,15 +75,11 @@ final class WebGameViewController: UIViewController, GameScreen, WKUIDelegate, W
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.uiDelegate = self
         webView.navigationDelegate = self
-        webView.customUserAgent = request.game.type == "rpgmmz"
-            ? "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/80.0.3987.163 Safari/537.36"
-            : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) NWjs/0.32.0 Chrome/61.0.3163.100 Safari/537.36"
+        webView.customUserAgent = page.userAgent
         view.addSubview(webView)
-        addGamepad()
-        addExitButton()
+        addControls()
 
-        let entry = Self.entryPath(for: request.game)
-        if let url = Self.url(forPath: entry) { webView.load(URLRequest(url: url)) }
+        if let url = Self.url(forPath: page.path, host: page.host) { webView.load(URLRequest(url: url)) }
     }
 
     /// Página inicial relativa a la carpeta del juego. MV la trae en `www/`.
@@ -89,10 +95,10 @@ final class WebGameViewController: UIViewController, GameScreen, WKUIDelegate, W
     }
 
     /// Codifica espacios, `#`, `?` y demás caracteres que no valen tal cual en una URL.
-    static func url(forPath path: String) -> URL? {
+    static func url(forPath path: String, host: String = "game") -> URL? {
         var components = URLComponents()
         components.scheme = scheme
-        components.host = "game"
+        components.host = host
         components.path = "/" + path
         return components.url
     }
@@ -118,41 +124,14 @@ final class WebGameViewController: UIViewController, GameScreen, WKUIDelegate, W
 
     // MARK: - Mando y salida
 
-    private func addGamepad() {
-        guard request.settings.gamepad["hideGamepad"]?.boolValue != true else { return }
-        let pad = VirtualGamepadView(settings: request.settings)
-        pad.onKey = { [weak self] code, down in self?.sendKey(code: code, down: down) }
-        pad.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(pad)
-        NSLayoutConstraint.activate([
-            pad.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            pad.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
-            pad.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-            pad.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-        ])
-    }
-
-    private func addExitButton() {
-        let button = UIButton(type: .system, primaryAction: UIAction { [weak self] _ in self?.confirmExit() })
-        button.setImage(UIImage(systemName: "xmark.circle.fill"), for: .normal)
-        button.accessibilityLabel = "Salir del juego"
-        button.tintColor = UIColor(white: 1, alpha: 0.6)
-        button.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(button)
-        NSLayoutConstraint.activate([
-            button.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 4),
-            button.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 4),
-            button.widthAnchor.constraint(equalToConstant: 44),
-            button.heightAnchor.constraint(equalToConstant: 44),
-        ])
-    }
-
-    private func confirmExit() {
-        let alert = UIAlertController(title: "¿Salir de \(request.game.title)?",
-                                      message: "Se pierde lo que no hayas guardado.", preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "Cancelar", style: .cancel))
-        alert.addAction(UIAlertAction(title: "Salir", style: .destructive) { [weak self] _ in self?.onExit?() })
-        present(alert, animated: true)
+    private func addControls() {
+        let controls = GameControlsView(game: request.game, settings: request.settings, onKey: { [weak self] code, down in
+            self?.sendKey(code: code, down: down)
+        }, onExit: { [weak self] in self?.onExit?() })
+        controls.onTouch = { [inactivity] in inactivity.touch() }
+        controls.frame = view.bounds
+        controls.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(controls)
     }
 
     /// Los juegos escuchan en `document`: el evento sale del elemento activo para que suba hasta él.
@@ -176,16 +155,21 @@ final class WebGameViewController: UIViewController, GameScreen, WKUIDelegate, W
 /// (patches.json, overrides.json, pixi5/, html/mv/).
 final class GameSchemeHandler: NSObject, WKURLSchemeHandler {
     private let folder: URL
+    private let files: [String: Data]
+    private let folders: [String: URL]
 
-    init(folder: URL) {
+    /// - files, folders: lo que se sirve además de la carpeta del juego, por su ruta en la página.
+    init(folder: URL, files: [String: Data] = [:], folders: [String: URL] = [:]) {
         self.folder = folder.standardizedFileURL
+        self.files = files
+        self.folders = folders
     }
 
     func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
         guard let url = urlSchemeTask.request.url else { return }
-        guard let file = resolve(url.path), let data = try? Data(contentsOf: file, options: .mappedIfSafe),
+        guard let data = contents(of: url.path),
               let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: [
-                  "Content-Type": Self.mimeType(for: file.pathExtension.lowercased()),
+                  "Content-Type": Self.mimeType(for: url.pathExtension.lowercased()),
                   "Content-Length": String(data.count),
                   "Access-Control-Allow-Origin": "*",
               ]) else {
@@ -198,6 +182,14 @@ final class GameSchemeHandler: NSObject, WKURLSchemeHandler {
     }
 
     func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {}
+
+    private func contents(of path: String) -> Data? {
+        let parts = path.split(separator: "/", maxSplits: 1).map(String.init)
+        if let data = files[path.trimmingCharacters(in: ["/"])] { return data }
+        var file = resolve(path)
+        if parts.count == 2, let extra = folders[parts[0]] { file = GameSchemeHandler(folder: extra).resolve(parts[1]) }
+        return file.flatMap { try? Data(contentsOf: $0, options: .mappedIfSafe) }
+    }
 
     /// iOS distingue mayúsculas en los nombres de archivo y Windows y Android no: si el archivo no
     /// existe tal cual, se busca sin distinguirlas. Nunca sale de la carpeta del juego.
@@ -239,17 +231,8 @@ final class GameSchemeHandler: NSObject, WKURLSchemeHandler {
         case "ttf": return "font/ttf"
         case "otf": return "font/otf"
         case "wasm": return "application/wasm"
+        case "swf": return "application/x-shockwave-flash"
         default: return "application/octet-stream"
         }
-    }
-}
-
-/// Avisa de cada toque sin quedárselo.
-private final class TouchReportingView: UIView {
-    var onTouch: (() -> Void)?
-
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        onTouch?()
-        return super.hitTest(point, with: event)
     }
 }

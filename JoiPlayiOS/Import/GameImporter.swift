@@ -25,7 +25,8 @@ enum GameImporter {
             let root = gameRoot(in: staging)
             guard !visibleItems(in: root).isEmpty else { throw ImportError.empty(url.lastPathComponent) }
             let manifest = jgpManifest(in: root)
-            let name = ArchiveExtractor.stripArchiveExtension(from: url.lastPathComponent)
+            var name = ArchiveExtractor.stripArchiveExtension(from: url.lastPathComponent)
+            if ["swf", "pck", "exe"].contains(url.pathExtension.lowercased()) { name = url.deletingPathExtension().lastPathComponent }
             let suggestedTitle = manifest?.name ?? RenPyVersionDetector.parseGameName(in: root) ?? name
             let id = uniqueID(for: manifest?.id ?? suggestedTitle)
             let folder = Paths.gameFolder(id)
@@ -147,10 +148,16 @@ enum GameImporter {
 
     private static func unpack(_ source: URL, to staging: URL, password: String?, progress: @escaping Progress) throws {
         let isFolder = (try? source.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+        let fileExtension = source.pathExtension.lowercased()
         if isFolder {
             progress(0, "Copiando la carpeta…")
             try FileManager.default.copyItem(at: source, to: staging)
-        } else if source.pathExtension.lowercased() == "jgp" {
+        } else if fileExtension == "swf" || GodotPack(url: source) != nil {
+            // Juegos de un solo archivo: los de Flash y los de Godot.
+            progress(0, source.lastPathComponent)
+            try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: source, to: staging.appendingPathComponent(source.lastPathComponent))
+        } else if fileExtension == "jgp" {
             // Un .jgp es un zip con otro nombre.
             try ArchiveExtractor.extractZip(at: source, to: staging, password: password, progress: progress)
         } else {

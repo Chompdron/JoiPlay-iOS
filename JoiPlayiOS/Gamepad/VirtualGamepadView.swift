@@ -80,6 +80,14 @@ final class VirtualGamepadView: UIView {
         buttons[7].frame = CGRect(
             origin: CGPoint(x: bounds.width - margin - shoulder.width, y: buttons[0].frame.minY - gap - shoulder.height),
             size: shoulder)
+        // VoiceOver no ve los botones, porque están dibujados en la misma vista.
+        accessibilityElements = buttons.map { button in
+            let element = UIAccessibilityElement(accessibilityContainer: self)
+            element.accessibilityLabel = "Botón \(button.label)"
+            element.accessibilityTraits = .button
+            element.accessibilityFrameInContainerSpace = button.frame
+            return element
+        }
         setNeedsDisplay()
     }
 

@@ -11,7 +11,19 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                RenPySettingsSections(settings: $appState.settings)
+                Section {
+                    ForEach(EngineSettings.allCases) { engine in
+                        NavigationLink(engine.rawValue) {
+                            Form { engine.sections(settings: $appState.settings) }
+                                .navigationTitle(engine.rawValue)
+                                .navigationBarTitleDisplayMode(.inline)
+                        }
+                    }
+                } header: {
+                    Text("Juegos")
+                } footer: {
+                    Text("Cada juego puede tener los suyos, desde su ficha.")
+                }
                 GamepadSettingsSections(settings: $appState.settings)
                 Section {
                     Picker("Cerrar por inactividad", selection: $appState.settings.screenTimeout) {
@@ -35,8 +47,8 @@ struct SettingsView: View {
                 }
                 Section("Acerca de") {
                     LabeledContent("Versión", value: version)
-                    NavigationLink("Licencia (GPL 3.0)") { DocumentView(name: "LICENSE", type: nil) }
-                    NavigationLink("Componentes de terceros") { DocumentView(name: "THIRD-PARTY-NOTICES", type: "md") }
+                    NavigationLink("Licencia (GPL 3.0)") { DocumentView(title: "Licencia", url: Bundle.main.url(forResource: "LICENSE", withExtension: nil)) }
+                    NavigationLink("Componentes de terceros") { LicensesView() }
                 }
             }
             .navigationTitle("Ajustes")
@@ -63,22 +75,5 @@ struct SettingsView: View {
             }
             return total
         }.value
-    }
-}
-
-private struct DocumentView: View {
-    let name: String
-    let type: String?
-
-    var body: some View {
-        ScrollView {
-            Text(Bundle.main.url(forResource: name, withExtension: type).flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "")
-                .font(.footnote)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding()
-        }
-        .navigationTitle(name)
-        .navigationBarTitleDisplayMode(.inline)
     }
 }

@@ -596,6 +596,21 @@ def _install_joiplay_settings(renpy_mod):
 
     _compat_wrap(renpy_mod.loader, "walkdir", join_accents)
 
+    # Ren'Py looks for the Live2D functions inside the executable of the app, and here they are in a
+    # framework of their own.
+    live2d = os.environ.get("JOIPLAY_LIVE2D")
+    if live2d:
+        def load_from_app(original):
+            def load(filename):
+                return original(live2d.encode("utf-8"))
+            return load
+
+        try:
+            from renpy.gl2 import live2dmodel
+            _compat_wrap(live2dmodel, "load", load_from_app)
+        except Exception as exc:
+            print("JoiPlay: Live2D unavailable: %r" % (exc,))
+
 
 def _install_renplay_compat_patches(renpy_mod):
     if os.environ.get("RENPY_COMPAT_PATCHES") != "1" or os.environ.get("RENPY_SAFE_MODE") == "1":

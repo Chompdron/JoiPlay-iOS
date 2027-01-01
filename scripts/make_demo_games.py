@@ -9,6 +9,8 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+import make_engine_games
+
 # Apunta en el registro por dónde va el juego, para que la prueba sepa si responde a los toques, y si
 # encuentra una imagen con tilde y lee un texto con tildes. Abre un enlace en la séptima frase.
 PROBE = '''
@@ -74,6 +76,13 @@ with tempfile.TemporaryDirectory() as temporary:
             "icon": "ios-icon.png",
             "type": "renpy",
         }
+
+# Uno de Live2D con cada versión de su interfaz, que cambió en Ren'Py 8.5.
+versions = sorted(Path(engine).stem for engine in engines)
+new = [version for version in versions if [int(part) for part in version.split(".")] >= [8, 5]]
+old = [version for version in versions if version not in new]
+for game, kind in make_engine_games.make(data / "Documents/JoiPlay/games", old[:1] + new[-1:]).items():
+    games[game] = {"title": "Prueba " + game, "id": game, "folder": "/antes/Documents/JoiPlay/games/" + game, "type": kind}
 
 configuration = data / "Library/Application Support/configuration"
 configuration.mkdir(parents=True, exist_ok=True)

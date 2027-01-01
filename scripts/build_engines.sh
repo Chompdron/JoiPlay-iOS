@@ -77,6 +77,7 @@ build_live2d() {
         -I"$ROOT/Native/Live2D/PurismCore/include" -I"$ROOT/Native/Live2D/PurismCore/src" \
         "$ROOT"/Native/Live2D/PurismCore/src/*.c \
         -exported_symbols_list "$ROOT/Native/Live2D/exports.txt"
+    cp "$ROOT/Native/Live2D/PurismCore/LICENSE" "$BUILD/$name.framework/COPYRIGHT.txt"
 }
 
 build_rgss() {
@@ -124,6 +125,7 @@ build_godot() {
         -framework CoreMedia -framework CoreMotion -framework CoreText -framework CoreVideo \
         -framework GameController -framework IOSurface -framework Metal -weak_framework MetalFX \
         -framework OpenGLES -framework QuartzCore -framework Security
+    cp "$ROOT/Native/Godot/licenses/$version/COPYRIGHT.txt" "$BUILD/$name.framework/"
 }
 
 KEY="$(sources_key)"

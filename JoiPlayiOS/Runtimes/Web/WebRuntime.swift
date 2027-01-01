@@ -10,6 +10,9 @@ struct WebRuntime: RuntimeProvider {
     func canRun(_ type: String) -> Bool { info.types.contains(type) }
 
     func start(_ request: RuntimeLaunchRequest, status: @escaping (String) -> Void) async throws -> GameScreen {
-        WebGameViewController(request: request)
+        let version = request.game.type == "rpgmmz" ? "Chrome/80.0.3987.163" : "NWjs/0.32.0 Chrome/61.0.3163.100"
+        return WebGameViewController(request: request, page: WebGamePage(
+            path: WebGameViewController.entryPath(for: request.game),
+            userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) \(version) Safari/537.36"))
     }
 }

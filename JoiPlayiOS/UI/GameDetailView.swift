@@ -44,12 +44,14 @@ struct GameDetailView: View {
                     NavigationLink { SavesView(game: game) } label: {
                         Label("Partidas guardadas", systemImage: "externaldrive")
                     }
+                }
+                if game.hasLogs {
                     NavigationLink { LogsView(game: game) } label: {
                         Label("Registros", systemImage: "doc.text")
                     }
                 }
             }
-            if game.isRenPy { tools(game) }
+            tools(game)
             Section {
                 LabeledContent("Tipo", value: game.typeName)
                 if let version = game.version { LabeledContent("Versión", value: version) }
@@ -107,7 +109,9 @@ struct GameDetailView: View {
                 dismiss()
             }
         } message: {
-            Text("Se borran los archivos del juego. JoiPlay conserva una copia de las partidas por si lo vuelves a añadir.")
+            Text(game.isRenPy
+                ? "Se borran los archivos del juego. JoiPlay conserva una copia de las partidas por si lo vuelves a añadir."
+                : "Se borran los archivos del juego y sus partidas.")
         }
     }
 
@@ -118,21 +122,24 @@ struct GameDetailView: View {
                               allowsMultipleSelection: true) { result in
                     appState.report { appState.installPatches(try result.get(), into: game) }
                 }
-            Button("Desempaquetar archivos .rpa", systemImage: "shippingbox") { isUnpacking = true }
-                .disabled(RenPyArchives.archives(in: game).isEmpty)
-                .confirmationDialog("Desempaquetar", isPresented: $isUnpacking, titleVisibility: .visible) {
-                    Button("Conservar los .rpa") { appState.unpack(game, deletingArchives: false) }
-                    Button("Borrar los .rpa al terminar", role: .destructive) { appState.unpack(game, deletingArchives: true) }
-                } message: {
-                    Text("Necesita tanto espacio libre como ocupan los .rpa. Solo se borran si se ha extraído todo.")
+            if game.isRenPy {
+                Button("Desempaquetar archivos .rpa", systemImage: "shippingbox") { isUnpacking = true }
+                    .disabled(RenPyArchives.archives(in: game).isEmpty)
+                    .confirmationDialog("Desempaquetar", isPresented: $isUnpacking, titleVisibility: .visible) {
+                        Button("Conservar los .rpa") { appState.unpack(game, deletingArchives: false) }
+                        Button("Borrar los .rpa al terminar", role: .destructive) { appState.unpack(game, deletingArchives: true) }
+                    } message: {
+                        Text("Necesita tanto espacio libre como ocupan los .rpa. Solo se borran si se ha extraído todo.")
+                    }
+                Button("Descompilar scripts", systemImage: "chevron.left.forwardslash.chevron.right") {
+                    appState.confirmDecompile(game)
                 }
-            Button("Descompilar scripts", systemImage: "chevron.left.forwardslash.chevron.right") {
-                appState.confirmDecompile(game)
             }
         } header: {
             Text("Herramientas")
         } footer: {
-            Text("Los archivos del parche sustituyen a los del juego que se llamen igual. Desempaquetar y descompilar sirven para traducirlo o modificarlo.")
+            Text("Los archivos del parche sustituyen a los del juego que se llamen igual."
+                + (game.isRenPy ? " Desempaquetar y descompilar sirven para traducirlo o modificarlo." : ""))
         }
     }
 }

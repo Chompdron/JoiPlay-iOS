@@ -70,51 +70,34 @@ struct RenPyOption: Identifiable, Hashable {
     ]
 }
 
-/// Giro de la pantalla. En Android los juegos de Ren'Py siempre van en horizontal.
-enum RenPyOrientation: String, CaseIterable, Identifiable {
-    case landscape, portrait, any
-
-    static let key = "renpy_orientation"
-
-    var id: String { rawValue }
-
-    init(settings: Settings) {
-        self = settings.renpy[Self.key].flatMap { RenPyOrientation(rawValue: $0.stringValue) } ?? .landscape
-    }
-
-    var title: String {
-        switch self {
-        case .landscape: return "Horizontal"
-        case .portrait: return "Vertical"
-        case .any: return "Libre"
-        }
-    }
-
-    /// Modo de `renplay_set_preferred_orientation`.
-    var bridgeMode: Int32 {
-        switch self {
-        case .any: return 0
-        case .portrait: return 3
-        case .landscape: return 4
-        }
-    }
-}
-
 enum RenPyEnvironment {
     /// Versión del motor elegida a mano en los ajustes del juego.
     static let engineKey = "renpy_engine"
+
+    /// En Android los juegos de Ren'Py siempre van en horizontal.
+    static let orientationKey = "renpy_orientation"
+
+    static func orientation(for settings: Settings) -> GameOrientation {
+        settings.renpy[orientationKey].flatMap { GameOrientation(rawValue: $0.stringValue) } ?? .landscape
+    }
 
     static func variant(for settings: Settings) -> String {
         RenPyOption.smallVariant.isOn(in: settings) ? "small phone touch" : "medium tablet touch"
     }
 
+    /// Marco que lee los modelos de Live2D. Ren'Py 8.5 pasó a la sexta versión de su interfaz.
+    static func live2D(forEngine version: String) -> String {
+        version.compare("8.5", options: .numeric) == .orderedAscending ? "PurismCore5" : "PurismCore6"
+    }
+
     /// Variables de entorno que el puente nativo no pone por su cuenta; `nil` la quita. Las leen el
     /// motor, `engine_main.py` y `99joiplay_settings.rpy`.
-    static func variables(for settings: Settings, patches: URL?) -> [String: String?] {
+    static func variables(for settings: Settings, engine: String, patches: URL?) -> [String: String?] {
         let safeMode = RenPyOption.safeMode.isOn(in: settings)
         let oldRenderer = RenPyOption.disableGL2.isOn(in: settings)
         return [
             "JOIPLAY_AUTOSAVE": RenPyOption.autosave.isOn(in: settings) ? "1" : "0",
+            "JOIPLAY_LIVE2D": NativeEngine.url(of: live2D(forEngine: engine))?.path,
             "JOIPLAY_CHEATS": RenPyOption.cheats.isOn(in: settings) && !safeMode ? "1" : "0",
             "RENPY_GL_VSYNC": RenPyOption.vsync.isOn(in: settings) ? "1" : "0",
             "RENPY_DONT_USE_GL2": oldRenderer ? "1" : nil,

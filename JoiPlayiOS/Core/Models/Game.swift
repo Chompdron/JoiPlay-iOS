@@ -18,10 +18,13 @@ struct Game: Codable, Identifiable, Hashable {
 
     var folderURL: URL { URL(fileURLWithPath: folder, isDirectory: true) }
 
-    /// Partidas guardadas de Ren'Py, en la misma ruta que usa JoiPlay en Android.
+    /// Partidas guardadas de Ren'Py, en la misma ruta que usa JoiPlay en Android, y carpeta de datos de
+    /// los juegos de Godot y RPG Maker.
     var savesURL: URL { folderURL.appendingPathComponent("saves", isDirectory: true) }
 
     var logsURL: URL { Paths.logs.appendingPathComponent(id, isDirectory: true) }
+    /// Archivos que prepara un motor nativo para abrir el juego.
+    var runtimeURL: URL { Paths.runtimes.appendingPathComponent(id, isDirectory: true) }
 
     /// `icon` puede ser una ruta absoluta (Android) o relativa a la carpeta del juego.
     var iconURL: URL? {
@@ -30,6 +33,11 @@ struct Game: Codable, Identifiable, Hashable {
     }
 
     var isRenPy: Bool { type.hasPrefix("renpy") }
+    var isRPGMaker: Bool { RPGMakerRuntime.types.contains(type) }
+    var isGodot: Bool { GodotRuntime.types.contains(type) }
+    var isFlash: Bool { RuffleRuntime.types.contains(type) }
+    /// Los motores nativos apuntan lo que pasa en cada partida.
+    var hasLogs: Bool { isRenPy || isRPGMaker || isGodot }
 }
 
 enum LibrarySort: String, CaseIterable, Identifiable {

@@ -56,6 +56,9 @@ final class AppState: ObservableObject {
         if runtimes.providers.isEmpty {
             runtimes.register(renpy)
             runtimes.register(WebRuntime())
+            runtimes.register(RPGMakerRuntime())
+            runtimes.register(GodotRuntime())
+            runtimes.register(RuffleRuntime())
         }
         report { try Paths.bootstrap() }
         report { settings = try SettingsStore.load() }
@@ -67,7 +70,7 @@ final class AppState: ObservableObject {
         } else if let crashed {
             message = Message(
                 title: "«\(crashed)» se cerró de golpe",
-                text: "Si se repite, activa «Usar menos memoria» o el «Modo seguro» en los ajustes del juego, o mira sus registros.")
+                text: "Si se repite, mira los ajustes del juego y sus registros. En los de Ren'Py prueba con «Usar menos memoria» o con el «Modo seguro».")
         }
     }
 
@@ -107,7 +110,7 @@ final class AppState: ObservableObject {
             if FileManager.default.fileExists(atPath: game.folder) {
                 try FileManager.default.removeItem(at: game.folderURL)
             }
-            try? FileManager.default.removeItem(at: game.logsURL)
+            for extra in [game.logsURL, game.runtimeURL] { try? FileManager.default.removeItem(at: extra) }
             games.removeAll { $0.id == game.id }
             try GameMapStore.save(games)
         }
