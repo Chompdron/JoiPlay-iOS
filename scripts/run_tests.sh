@@ -43,4 +43,8 @@ xcodebuild test-without-building "${common[@]}" -only-testing:JoiPlayUITests \
 xcrun xcresulttool export attachments --path dist/juego.xcresult --output-path dist/capturas || true
 data="$(xcrun simctl get_app_container "$simulator" net.joiplay.ios data)"
 cp -R "$data/Library/Application Support/logs" dist/registros || true
+for log in dist/registros/*/renplay_session.log; do
+    echo "== $log"
+    tail -n 20 "$log" || true
+done
 exit "$status"
