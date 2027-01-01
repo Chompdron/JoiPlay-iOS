@@ -96,9 +96,9 @@ extension WebGamePage {
         const player = window.RufflePlayer.newest().createPlayer();
         document.body.appendChild(player);
         // Ruffle solo atiende el teclado con el foco puesto, y los botones del mando no están en la página.
+        // Al salir el teclado o un menú de iOS lo da por perdido, aunque siga siendo el elemento activo.
         addEventListener("keydown", () => {
-          if (document.activeElement === player) return;
-          player.focus({ preventScroll: true });
+          if (document.activeElement !== player) player.focus({ preventScroll: true });
           player.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
         }, true);
         player.ruffle().load(\(json));

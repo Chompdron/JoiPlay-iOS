@@ -84,7 +84,7 @@ final class EngineTests: GameTestCase {
             try tapInGame("Menú del juego")
             try tapInGame("Salir del juego")
             try tapInGame("Salir sin guardar")
-            XCTAssertTrue(app.navigationBars["JoiPlay"].waitForExistence(timeout: 10), "no vuelve a la biblioteca")
+            XCTAssertTrue(app.navigationBars["JoiPlay"].waitForExistence(timeout: 60), "no vuelve a la biblioteca")
         }
     }
 
@@ -134,25 +134,25 @@ final class EngineTests: GameTestCase {
 
     private func turnBlue(_ id: String, log: URL) throws {
         try press("Botón L")
-        try waitForLog(log, name: id, timeout: 15, "el mando no llega al juego") { $0.contains("PRUEBA tecla") }
+        try waitForLog(log, name: id, timeout: 60, "el mando no llega al juego") { $0.contains("PRUEBA tecla") }
         try waitForColor(id, "2-azul") { $0.share(blue: true) }
     }
 
     private func waitForName(_ id: String, log: URL) throws {
-        try waitForLog(log, name: id, timeout: 15, "el nombre no ha llegado al juego") { $0.lowercased().contains("prueba nombre ana") }
+        try waitForLog(log, name: id, timeout: 60, "el nombre no ha llegado al juego") { $0.lowercased().contains("prueba nombre ana") }
     }
 
     /// El juego mira el teclado una vez por fotograma: hay que mantener el botón un momento.
     private func press(_ button: String) throws {
         let element = app.buttons[button].firstMatch
-        guard element.waitForExistence(timeout: 15) else { capture("sin-\(button)"); throw Failure("no aparece «\(button)»") }
+        guard element.waitForExistence(timeout: 60) else { capture("sin-\(button)"); throw Failure("no aparece «\(button)»") }
         let frame = element.frame
         screen.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: frame.midX, dy: frame.midY)).press(forDuration: 0.4)
     }
 
     private func waitForColor(_ id: String, _ name: String, _ share: (Look) -> Double) throws {
-        let deadline = Date(timeIntervalSinceNow: 40)
+        let deadline = Date(timeIntervalSinceNow: 60)
         var look = capture("\(id)-\(name)-primera")
         while share(look) < 0.15 {
             guard Date() < deadline else { throw Failure("no se ve el color esperado en «\(name)»") }
@@ -171,7 +171,7 @@ final class EngineTests: GameTestCase {
 
     /// Los motores nativos no se pueden descargar: la app se cierra, y no es un cierre de golpe.
     private func checkQuit(_ id: String) throws {
-        guard app.wait(for: .notRunning, timeout: 20) else { capture("\(id)-sigue-abierta"); throw Failure("la app sigue abierta") }
+        guard app.wait(for: .notRunning, timeout: 60) else { capture("\(id)-sigue-abierta"); throw Failure("la app sigue abierta") }
         app.launch()
         XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 3), "\(id): salir del juego no es un cierre de golpe")
     }

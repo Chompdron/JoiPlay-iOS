@@ -67,7 +67,7 @@ final class InputTests: TemporaryFolderTestCase {
         try write("Mi juego #1.html", """
         <html><body><script>
         document.addEventListener('keydown', function(e) { document.title = 'tecla ' + e.keyCode + ' ' + e.key; });
-        document.title = 'listo';
+        document.title = document.hasFocus() ? 'listo' : 'sin foco';
         </script></body></html>
         """)
         var game = Game(title: "Web", id: "web", folder: folder.path, type: "html")

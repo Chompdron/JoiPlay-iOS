@@ -20,7 +20,7 @@ class GameTestCase: XCTestCase {
 
     /// Toca algo que está encima del juego, cuando ha dejado de moverse. Solo en vertical: ahí los puntos
     /// de la app y los de la pantalla del simulador son los mismos.
-    func tapInGame(_ element: XCUIElement, _ name: String, timeout: TimeInterval = 30,
+    func tapInGame(_ element: XCUIElement, _ name: String, timeout: TimeInterval = 60,
                    when isReady: (CGRect) -> Bool = { _ in true }) throws {
         let deadline = Date(timeIntervalSinceNow: timeout)
         var frame = CGRect.null

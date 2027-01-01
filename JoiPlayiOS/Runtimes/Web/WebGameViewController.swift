@@ -71,6 +71,10 @@ final class WebGameViewController: UIViewController, GameScreen, WKUIDelegate, W
                 ucc.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: false))
             }
         }
+        // En iOS la página solo tiene el foco después de tocarla, y lo pierde al salir el teclado. RPG Maker MZ
+        // se para mientras no lo tiene.
+        ucc.addUserScript(WKUserScript(source: "Document.prototype.hasFocus = () => true;",
+                                       injectionTime: .atDocumentStart, forMainFrameOnly: false))
         webView = WKWebView(frame: view.bounds, configuration: config)
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         webView.scrollView.contentInsetAdjustmentBehavior = .never

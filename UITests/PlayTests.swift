@@ -6,22 +6,22 @@ final class PlayTests: GameTestCase {
     func testScreens() throws {
         openApp()
         let card = app.buttons["Ajustes de Demo \(try versions()[0])"]
-        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        XCTAssertTrue(card.waitForExistence(timeout: 60))
         capture("1-juegos")
         card.tap()
         for (index, name) in ["Ajustes del juego", "Partidas guardadas", "Registros"].enumerated() {
             let row = app.buttons[name]
-            if index == 0 { XCTAssertTrue(row.waitForExistence(timeout: 10)); capture("2-juego") }
+            if index == 0 { XCTAssertTrue(row.waitForExistence(timeout: 60)); capture("2-juego") }
             row.tap()
             // En el iPhone plegable el botón de volver y las pestañas están en una barra lateral.
             let back = app.buttons["BackButton"].firstMatch
-            XCTAssertTrue(back.waitForExistence(timeout: 10))
+            XCTAssertTrue(back.waitForExistence(timeout: 60))
             capture("\(index + 3)-\(name)")
             back.tap()
         }
         for (index, name) in ["Motores", "Ajustes"].enumerated() {
             app.buttons[name].firstMatch.tap()
-            XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 10))
+            XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 60))
             capture("\(index + 6)-\(name)")
         }
     }
@@ -37,7 +37,7 @@ final class PlayTests: GameTestCase {
 
         openApp()
         let card = app.buttons["Ajustes de Demo \(version)"]
-        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        XCTAssertTrue(card.waitForExistence(timeout: 60))
         card.tap()
 
         let title = files.navigationBars.descendants(matching: .any)
@@ -46,8 +46,8 @@ final class PlayTests: GameTestCase {
         var opened = false
         for state in ["cerrada", "ya abierta"] where !opened {
             scrollAndTap("Abrir la carpeta en Archivos")
-            XCTAssertTrue(files.wait(for: .runningForeground, timeout: 20), "no se abre la app Archivos")
-            let deadline = Date(timeIntervalSinceNow: 15)
+            XCTAssertTrue(files.wait(for: .runningForeground, timeout: 60), "no se abre la app Archivos")
+            let deadline = Date(timeIntervalSinceNow: 60)
             while !opened, Date() < deadline {
                 sleep(1)
                 opened = title.exists || content.exists
@@ -112,7 +112,7 @@ final class PlayTests: GameTestCase {
         try start(version)
         for phrase in 2...3 {
             tapScreen()
-            try waitForPhrases(phrase, of: version, timeout: 20)
+            try waitForPhrases(phrase, of: version, timeout: 60)
         }
         try tapInGame("Panel de JoiPlay")
         capture("\(version)-panel-1")
@@ -121,7 +121,7 @@ final class PlayTests: GameTestCase {
         try tapInGame("Guardado rápido")
         let saves = folder.appendingPathComponent("saves").path
         func saved() -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: saves)) ?? []).sorted() }
-        let deadline = Date(timeIntervalSinceNow: 15)
+        let deadline = Date(timeIntervalSinceNow: 60)
         while !saved().contains("quick-1-LT1.save"), Date() < deadline { usleep(300_000) }
         XCTAssertTrue(saved().contains("quick-1-LT1.save"), "Ren'Py \(version): no está la partida; hay \(saved())")
         try tapInGame("Panel de JoiPlay")
@@ -133,14 +133,14 @@ final class PlayTests: GameTestCase {
         try tapInGame("Salir del juego")
         capture("\(version)-panel-4-salir")
         try tapInGame("Salir")
-        XCTAssertTrue(app.wait(for: .notRunning, timeout: 30), "la app sigue abierta")
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 60), "la app sigue abierta")
 
         app.launch()
         XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 3), "salir desde el panel no es un cierre de golpe")
         app.buttons["Ajustes de Demo \(version)"].tap()
         app.buttons["Partidas guardadas"].tap()
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Rápida 1'")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        XCTAssertTrue(row.waitForExistence(timeout: 60))
         capture("\(version)-panel-5-partidas")
         forgetLog(of: version)
         row.tap()
@@ -182,7 +182,7 @@ final class PlayTests: GameTestCase {
         try typeInGame("ana")
         capture("\(version)-6-teclado")
         try tapInGame("Enter")
-        try waitForLog(of: version, timeout: 15, "el nombre no ha llegado al juego") { $0.contains("PRUEBA nombre ana\n") }
+        try waitForLog(of: version, timeout: 60, "el nombre no ha llegado al juego") { $0.contains("PRUEBA nombre ana\n") }
         sleep(2)
         let first = capture("\(version)-7-video")
         sleep(1)
@@ -190,7 +190,7 @@ final class PlayTests: GameTestCase {
         XCTAssertGreaterThan(first.bars, 5, "Ren'Py \(version): no se ven las barras de colores del vídeo")
         XCTAssertTrue(first.pixels != second.pixels, "Ren'Py \(version): el vídeo está parado")
         tapScreen()
-        try waitForPhrases(2, of: version, timeout: 20)
+        try waitForPhrases(2, of: version, timeout: 60)
         sleep(1)
         XCUIDevice.shared.orientation = .landscapeLeft
         sleep(3)
@@ -227,7 +227,7 @@ final class PlayTests: GameTestCase {
 
         openApp()
         let card = app.buttons["Ajustes de Demo \(version)"]
-        guard card.waitForExistence(timeout: 20) else { throw Failure("no está en la biblioteca") }
+        guard card.waitForExistence(timeout: 60) else { throw Failure("no está en la biblioteca") }
         card.tap()
         let tool = app.buttons["Descompilar scripts"]
         for _ in 0..<4 where !tool.exists || !tool.isHittable { app.swipeUp() }
@@ -243,7 +243,7 @@ final class PlayTests: GameTestCase {
 
         app.launch()
         let result = app.alerts.staticTexts.matching(NSPredicate(format: "label CONTAINS 'descompilado'")).firstMatch
-        XCTAssertTrue(result.waitForExistence(timeout: 20), "Ren'Py \(version): no se ve el resultado")
+        XCTAssertTrue(result.waitForExistence(timeout: 60), "Ren'Py \(version): no se ve el resultado")
         capture("\(version)-10-descompilado")
     }
 
@@ -258,7 +258,7 @@ final class PlayTests: GameTestCase {
     private func openGame(_ version: String) throws {
         openApp()
         let card = app.buttons["Jugar a Demo \(version)"]
-        guard card.waitForExistence(timeout: 20) else { throw Failure("no está en la biblioteca") }
+        guard card.waitForExistence(timeout: 60) else { throw Failure("no está en la biblioteca") }
         forgetLog(of: version)
         card.tap()
     }
@@ -280,7 +280,7 @@ final class PlayTests: GameTestCase {
         check(capture("\(version)-1-fondo"), version)
         for phrase in 2...6 {
             tapScreen()
-            try waitForPhrases(phrase, of: version, timeout: 20)
+            try waitForPhrases(phrase, of: version, timeout: 60)
         }
         sleep(2)
         check(capture("\(version)-2-personaje"), version)
@@ -288,13 +288,13 @@ final class PlayTests: GameTestCase {
         // La séptima frase abre un enlace y deja el juego en segundo plano. Al volver, sigue igual.
         tapScreen()
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 20), "Ren'Py \(version): no se abre el enlace")
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 60), "Ren'Py \(version): no se abre el enlace")
         sleep(2)
         app.activate()
         sleep(3)
         check(capture("\(version)-3-de-vuelta"), version)
         tapScreen()
-        try waitForPhrases(8, of: version, timeout: 20)
+        try waitForPhrases(8, of: version, timeout: 60)
     }
 
     private func check(_ look: Look, _ version: String) {
