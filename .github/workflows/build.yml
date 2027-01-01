@@ -33,7 +33,7 @@ jobs:
     name: ${{ matrix.trabajo }}
     # macOS 27 con Xcode 27 y los simuladores de iOS 27.
     runs-on: xcode-27
-    timeout-minutes: 25
+    timeout-minutes: 35
     strategy:
       matrix:
         trabajo: ${{ fromJSON(inputs.trabajo == 'ipa' && '["ipa"]' || inputs.trabajo == 'pruebas' && '["pruebas"]' || '["ipa", "pruebas"]') }}

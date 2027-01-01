@@ -9,15 +9,21 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-# Apunta en el registro por dónde va el juego, para que la prueba sepa si responde a los toques.
+# Apunta en el registro por dónde va el juego, para que la prueba sepa si responde a los toques, y
+# abre un enlace en la séptima frase.
 PROBE = '''
 init 1000 python:
+    _joiplay_phrases = []
+
     def _joiplay_label(name, abnormal):
         print("PRUEBA etiqueta " + name)
 
     def _joiplay_say(event, interact=True, **kwargs):
         if event == "show" and interact:
             print("PRUEBA frase")
+            _joiplay_phrases.append(1)
+            if len(_joiplay_phrases) == 7:
+                renpy.open_url("https://example.com/")
 
     config.label_callback = _joiplay_label
     config.all_character_callbacks.append(_joiplay_say)

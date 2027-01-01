@@ -1,7 +1,7 @@
 import XCTest
 
-/// Juega de verdad: abre «The Question» con cada motor de Ren'Py y comprueba que se ve y que
-/// responde a los toques. `scripts/run_tests.sh` deja antes los juegos en la app.
+/// Juega de verdad: abre «The Question» con cada motor de Ren'Py y comprueba que se ve, que responde
+/// a los toques y que sigue bien al volver de otra app. `scripts/run_tests.sh` deja antes los juegos en la app.
 final class PlayTests: XCTestCase {
     private let app = XCUIApplication()
     /// El motor ocupa el hilo principal y XCTest no puede esperar a que la app quede en reposo: ya
@@ -40,25 +40,6 @@ final class PlayTests: XCTestCase {
         }
     }
 
-    /// Gira el móvil en plena partida: el juego tiene que ocupar la pantalla y conservar las imágenes.
-    func testRotatingKeepsThePicture() throws {
-        defer { XCUIDevice.shared.orientation = .portrait }
-        for version in try versions() {
-            XCTContext.runActivity(named: "Girar con Ren'Py \(version)") { _ in
-                do {
-                    XCUIDevice.shared.orientation = .portrait
-                    try setOrientation("any", of: version)
-                    try start(version)
-                    capture("\(version)-4-vertical")
-                    XCUIDevice.shared.orientation = .landscapeLeft
-                    sleep(3)
-                    check(capture("\(version)-5-girado"), version)
-                } catch { XCTFail("Ren'Py \(version): \(error)") }
-            }
-            app.terminate()
-        }
-    }
-
     /// El panel de dentro del juego: guardar, salir y abrir esa partida desde JoiPlay.
     func testPanelSavesAndQuits() throws {
         let all = try versions()
@@ -75,7 +56,7 @@ final class PlayTests: XCTestCase {
         try setOrientation("portrait", of: version)
         try start(version)
         for phrase in 2...3 {
-            screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            tapScreen()
             try waitForPhrases(phrase, of: version, timeout: 20)
         }
         try tapInGame("Panel de JoiPlay")
@@ -83,9 +64,11 @@ final class PlayTests: XCTestCase {
         try tapInGame("Herramientas")
         capture("\(version)-panel-2-herramientas")
         try tapInGame("Guardado rápido")
-        let save = folder.appendingPathComponent("saves/quick-1-LT1.save").path
-        let saved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in FileManager.default.fileExists(atPath: save) }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [saved], timeout: 15), .completed, "no se ha guardado la partida")
+        let saves = folder.appendingPathComponent("saves").path
+        func saved() -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: saves)) ?? []).sorted() }
+        let deadline = Date(timeIntervalSinceNow: 15)
+        while !saved().contains("quick-1-LT1.save"), Date() < deadline { usleep(300_000) }
+        XCTAssertTrue(saved().contains("quick-1-LT1.save"), "Ren'Py \(version): no está la partida; hay \(saved())")
         try tapInGame("Panel de JoiPlay")
         try tapInGame("Herramientas")
         try tapInGame("Menú de trucos")
@@ -131,17 +114,20 @@ final class PlayTests: XCTestCase {
     }
 
     /// Muchos juegos preguntan el nombre y ponen vídeos: el teclado tiene que salir solo, el texto
-    /// llegar al juego y el vídeo moverse.
-    func testTypesANameAndPlaysAVideo() throws {
+    /// llegar al juego y el vídeo moverse. Al girar el móvil, el juego tiene que llenar la pantalla y
+    /// conservar las imágenes.
+    func testTypesWatchesAndRotates() throws {
+        defer { XCUIDevice.shared.orientation = .portrait }
         for version in try versions() {
-            XCTContext.runActivity(named: "Teclado y vídeo con Ren'Py \(version)") { _ in
-                do { try typeAndWatch(version) } catch { XCTFail("Ren'Py \(version): \(error)") }
+            XCTContext.runActivity(named: "Teclado, vídeo y giro con Ren'Py \(version)") { _ in
+                do { try typeWatchAndRotate(version) } catch { XCTFail("Ren'Py \(version): \(error)") }
             }
             app.terminate()
         }
     }
 
-    private func typeAndWatch(_ version: String) throws {
+    private func typeWatchAndRotate(_ version: String) throws {
+        XCUIDevice.shared.orientation = .portrait
         try addScript(startingAt: "prueba_nombre", to: version, """
         image pelicula = Movie(play="prueba.webm", size=(1280, 720))
 
@@ -150,9 +136,11 @@ final class PlayTests: XCTestCase {
             $ print("PRUEBA nombre " + nombre)
             scene pelicula
             "Hola, [nombre]."
+            scene bg lecturehall
+            "Ahora gira el móvil."
             return
         """)
-        try setOrientation("portrait", of: version)
+        try setOrientation("any", of: version)
         try openGame(version)
         for letter in ["a", "n", "a"] { try tapInGame(app.keys[letter], "tecla \(letter)", timeout: 90) }
         capture("\(version)-6-teclado")
@@ -164,39 +152,17 @@ final class PlayTests: XCTestCase {
         let second = capture("\(version)-8-video")
         XCTAssertGreaterThan(first.bars, 5, "Ren'Py \(version): no se ven las barras de colores del vídeo")
         XCTAssertTrue(first.pixels != second.pixels, "Ren'Py \(version): el vídeo está parado")
-    }
-
-    /// Abrir un enlace deja el juego en segundo plano: al volver tiene que seguir donde estaba.
-    func testLinksOpenAndTheGameComesBack() throws {
-        for version in try versions() {
-            XCTContext.runActivity(named: "Enlace con Ren'Py \(version)") { _ in
-                do { try openLinkAndComeBack(version) } catch { XCTFail("Ren'Py \(version): \(error)") }
-            }
-            app.terminate()
-        }
-    }
-
-    private func openLinkAndComeBack(_ version: String) throws {
-        try addScript(startingAt: "prueba_enlace", to: version, """
-        label prueba_enlace:
-            scene bg lecturehall
-            "Antes del enlace."
-            $ renpy.open_url("https://example.com/")
-            "Después del enlace."
-            "Y sigue."
-            return
-        """)
-        try start(version)
-        screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 20), "Ren'Py \(version): no se abre el enlace")
-        sleep(2)
-        capture("\(version)-9-enlace")
-        app.activate()
+        tapScreen()
+        try waitForPhrases(2, of: version, timeout: 20)
+        sleep(1)
+        XCUIDevice.shared.orientation = .landscapeLeft
         sleep(3)
-        check(capture("\(version)-10-de-vuelta"), version)
+        check(capture("\(version)-9-girado"), version)
+    }
+
+    /// Toca el centro, para que el juego avance.
+    private func tapScreen() {
         screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        try waitForPhrases(3, of: version, timeout: 20)
     }
 
     /// Hace que el juego empiece en otra etiqueta hasta que acabe la prueba.
@@ -237,7 +203,7 @@ final class PlayTests: XCTestCase {
         app.alerts.buttons["Descompilar"].tap()
         // El motor lo hace al arrancar y después la app se cierra sola.
         guard app.wait(for: .notRunning, timeout: 120) else {
-            capture("\(version)-3-sin-descompilar")
+            capture("\(version)-10-sin-descompilar")
             throw Failure("la app no se ha cerrado")
         }
         let recovered = (try? String(contentsOf: script, encoding: .utf8)) ?? ""
@@ -246,7 +212,7 @@ final class PlayTests: XCTestCase {
         app.launch()
         let result = app.alerts.staticTexts.matching(NSPredicate(format: "label CONTAINS 'descompilado'")).firstMatch
         XCTAssertTrue(result.waitForExistence(timeout: 20), "Ren'Py \(version): no se ve el resultado")
-        capture("\(version)-3-descompilado")
+        capture("\(version)-10-descompilado")
     }
 
     /// Cada prueba cierra la app con un juego abierto, y en el siguiente arranque JoiPlay avisa de ello.
@@ -286,11 +252,22 @@ final class PlayTests: XCTestCase {
         try start(version)
         check(capture("\(version)-1-fondo"), version)
         for phrase in 2...6 {
-            screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            tapScreen()
             try waitForPhrases(phrase, of: version, timeout: 20)
         }
         sleep(2)
         check(capture("\(version)-2-personaje"), version)
+
+        // La séptima frase abre un enlace y deja el juego en segundo plano. Al volver, sigue igual.
+        tapScreen()
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 20), "Ren'Py \(version): no se abre el enlace")
+        sleep(2)
+        app.activate()
+        sleep(3)
+        check(capture("\(version)-3-de-vuelta"), version)
+        tapScreen()
+        try waitForPhrases(8, of: version, timeout: 20)
     }
 
     private func check(_ look: Look, _ version: String) {
