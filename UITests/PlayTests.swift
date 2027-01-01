@@ -34,19 +34,34 @@ final class PlayTests: XCTestCase {
     /// Un juego se puede sacar de JoiPlay: con la app Archivos o empaquetado en un .jgp.
     func testOpensTheFolderAndExports() throws {
         let version = try versions()[0]
+        // En un simulador nuevo, Archivos no conoce las carpetas de las apps hasta que se abre una vez.
+        let files = XCUIApplication(bundleIdentifier: "com.apple.DocumentsApp")
+        files.launch()
+        sleep(5)
+        files.terminate()
+
         openApp()
         let card = app.buttons["Ajustes de Demo \(version)"]
         XCTAssertTrue(card.waitForExistence(timeout: 20))
         card.tap()
 
-        scrollAndTap("Abrir la carpeta en Archivos")
-        let files = XCUIApplication(bundleIdentifier: "com.apple.DocumentsApp")
-        XCTAssertTrue(files.wait(for: .runningForeground, timeout: 20), "no se abre la app Archivos")
-        let title = files.descendants(matching: .any)["demo-\(version)"].firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: 20), "Archivos no enseña la carpeta del juego")
-        sleep(1)
-        capture("11-archivos")
-        app.activate()
+        let title = files.navigationBars.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "demo-\(version)")).firstMatch
+        let content = files.cells.matching(NSPredicate(format: "label BEGINSWITH 'game, '")).firstMatch
+        var opened = false
+        for state in ["cerrada", "ya abierta"] where !opened {
+            scrollAndTap("Abrir la carpeta en Archivos")
+            XCTAssertTrue(files.wait(for: .runningForeground, timeout: 20), "no se abre la app Archivos")
+            let deadline = Date(timeIntervalSinceNow: 15)
+            while !opened, Date() < deadline {
+                sleep(1)
+                opened = title.exists || content.exists
+            }
+            print("PRUEBA carpeta en Archivos (\(state)): \(opened)")
+            capture("11-archivos")
+            app.activate()
+        }
+        XCTAssertTrue(opened, "Archivos no abre la carpeta del juego")
 
         scrollAndTap("Exportar el juego")
         let package = try appData().appendingPathComponent("tmp/export/demo-\(version).jgp")
