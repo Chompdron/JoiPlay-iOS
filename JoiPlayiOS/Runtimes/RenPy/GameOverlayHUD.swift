@@ -4,6 +4,7 @@
 // Panel de RenPlay adaptado a JoiPlay: textos en español, mando en pantalla y menú de trucos.
 
 #if canImport(UIKit)
+import AudioToolbox
 import CRenPlayBridge
 import RenPlayCore
 import UIKit
@@ -29,6 +30,7 @@ final class GameOverlayWindow: UIWindow {
         isSafeMode: Bool,
         cheats: Bool,
         gamepad: VirtualGamepadView,
+        inactivity: InactivityMonitor,
         onPersistSettings: ((Double, Bool, Bool, Double, Int, Double) -> Void)?,
         onPersistGestures: ((GestureProfile) -> Void)?
     ) {
@@ -49,6 +51,7 @@ final class GameOverlayWindow: UIWindow {
             isSafeMode: isSafeMode,
             cheats: cheats,
             gamepad: gamepad,
+            inactivity: inactivity,
             onPersistSettings: onPersistSettings,
             onPersistGestures: onPersistGestures
         )
@@ -148,6 +151,7 @@ private final class GameOverlayViewController: UIViewController, UITableViewData
     private let isSafeMode: Bool
     private let cheats: Bool
     private let gamepad: VirtualGamepadView
+    private let inactivity: InactivityMonitor
     private let gamepadToggleButton = UIButton(type: .system)
     private let onPersistSettings: ((Double, Bool, Bool, Double, Int, Double) -> Void)?
     private let onPersistGestures: ((GestureProfile) -> Void)?
@@ -201,6 +205,7 @@ private final class GameOverlayViewController: UIViewController, UITableViewData
         isSafeMode: Bool,
         cheats: Bool,
         gamepad: VirtualGamepadView,
+        inactivity: InactivityMonitor,
         onPersistSettings: ((Double, Bool, Bool, Double, Int, Double) -> Void)?,
         onPersistGestures: ((GestureProfile) -> Void)?
     ) {
@@ -226,6 +231,7 @@ private final class GameOverlayViewController: UIViewController, UITableViewData
         self.isSafeMode = isSafeMode
         self.cheats = cheats
         self.gamepad = gamepad
+        self.inactivity = inactivity
         self.onPersistSettings = onPersistSettings
         self.onPersistGestures = onPersistGestures
         let saved = UserDefaults.standard.stringArray(forKey: "renplay.savedVars.\(gameID)") ?? []
@@ -284,6 +290,8 @@ private final class GameOverlayViewController: UIViewController, UITableViewData
 
     func hitTestableView(at point: CGPoint, with event: UIEvent?) -> UIView? {
         guard isViewLoaded else { return nil }
+        // Por aquí pasan todos los toques, también los que van al juego.
+        inactivity.touch()
 
         if activeModal != nil {
             let local = modalContainer.convert(point, from: view)
@@ -436,14 +444,15 @@ private final class GameOverlayViewController: UIViewController, UITableViewData
         stack.spacing = 4
         stack.alignment = .center
         stack.translatesAutoresizingMaskIntoConstraints = false
-        let quickSpecs: [(String, Int32)] = [
-            ("backward.fill", Int32(RENPLAY_CMD_ROLLBACK)),
-            ("keyboard", Int32(RENPLAY_CMD_TOGGLE_KEYBOARD)),
-            ("forward.fill", Int32(RENPLAY_CMD_TOGGLE_SKIP)),
-            ("square.and.arrow.down", Int32(RENPLAY_CMD_QUICK_SAVE)),
+        let quickSpecs: [(String, String, Int32)] = [
+            ("backward.fill", "Retroceder", Int32(RENPLAY_CMD_ROLLBACK)),
+            ("keyboard", "Teclado", Int32(RENPLAY_CMD_TOGGLE_KEYBOARD)),
+            ("forward.fill", "Saltar", Int32(RENPLAY_CMD_TOGGLE_SKIP)),
+            ("square.and.arrow.down", "Guardado rápido", Int32(RENPLAY_CMD_QUICK_SAVE)),
         ]
-        for (sym, cmd) in quickSpecs {
+        for (sym, label, cmd) in quickSpecs {
             let b = UIButton(type: .system)
+            b.accessibilityLabel = label
             b.tintColor = .white
             b.setImage(UIImage(systemName: sym, withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .medium)), for: .normal)
             b.translatesAutoresizingMaskIntoConstraints = false
@@ -1643,6 +1652,8 @@ private final class GameOverlayViewController: UIViewController, UITableViewData
         if Int(seen) != seenDialogue || Int(total) != totalDialogue {
             seenDialogue = Int(seen)
             totalDialogue = Int(total)
+            // Con un mando o un teclado se avanza sin tocar la pantalla.
+            inactivity.touch()
             let frac = total > 0 ? min(1.0, max(0.0, CGFloat(seen) / CGFloat(total))) : 0
             progressRingLayer.strokeEnd = frac
             let pct = total > 0 ? Int(min(100, (seen * 100) / max(1, total))) : 0
@@ -1656,6 +1667,15 @@ private final class GameOverlayViewController: UIViewController, UITableViewData
                let op = dict["op"] as? String {
                 handleRPCReply(op: op, dict: dict)
             }
+        }
+        if inactivity.expires() { closeForInactivity() }
+    }
+
+    private func closeForInactivity() {
+        renplay_request_command(Int32(RENPLAY_CMD_QUICK_SAVE))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            RunningGame.end()
+            renplay_request_command(Int32(RENPLAY_CMD_QUIT))
         }
     }
 
@@ -1699,6 +1719,13 @@ private final class GameOverlayViewController: UIViewController, UITableViewData
                 )
             }
             varTableView?.reloadData()
+        } else if op == "vibrate" {
+            // iOS no deja elegir la duración: un toque corto o la vibración normal.
+            if (dict["duration"] as? Double ?? 0) < 0.3 {
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            } else {
+                AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
+            }
         }
     }
 

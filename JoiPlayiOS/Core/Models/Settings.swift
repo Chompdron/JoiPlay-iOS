@@ -90,6 +90,13 @@ struct Settings: Codable, Hashable {
     var ruffle: [String: PrimitiveValue] = [:]
     var theme: ThemeConfig?
 
+    /// Minutos sin usar un juego para cerrarlo; 0 es nunca. Son las opciones de Android.
+    static let screenTimeouts = [0, 5, 10, 15, 30, 45, 60]
+    var screenTimeout: Int {
+        get { app["screenTimeout"]?.intValue ?? 0 }
+        set { app["screenTimeout"] = .int(newValue) }
+    }
+
     init() {}
 
     init(from decoder: Decoder) throws {

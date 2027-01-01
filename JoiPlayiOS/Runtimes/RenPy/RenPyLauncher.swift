@@ -293,6 +293,7 @@ final class RenPyLauncher {
             isSafeMode: safeMode,
             cheats: RenPyOption.cheats.isOn(in: settings),
             gamepad: gamepad,
+            inactivity: InactivityMonitor(minutes: settings.screenTimeout),
             onPersistSettings: { opacity, showFPS, showQuickBar, mouseSpeed, screenshotMode, volume in
                 HUDPreferences.update {
                     $0.opacity = opacity

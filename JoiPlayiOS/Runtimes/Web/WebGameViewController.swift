@@ -11,15 +11,40 @@ final class WebGameViewController: UIViewController, GameScreen, WKUIDelegate, W
     private(set) var webView: WKWebView!
     private let request: RuntimeLaunchRequest
     private let handler: GameSchemeHandler
+    private let inactivity: InactivityMonitor
+    private var inactivityTimer: Timer?
 
     init(request: RuntimeLaunchRequest) {
         self.request = request
         handler = GameSchemeHandler(folder: request.game.folderURL)
+        inactivity = InactivityMonitor(minutes: request.settings.screenTimeout)
         super.init(nibName: nil, bundle: nil)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func loadView() {
+        let root = TouchReportingView()
+        root.onTouch = { [weak self] in self?.inactivity.touch() }
+        view = root
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        inactivityTimer?.invalidate()
+        inactivityTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.inactivity.expires() else { return }
+                self.onExit?()
+            }
+        }
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        inactivityTimer?.invalidate()
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -216,5 +241,15 @@ final class GameSchemeHandler: NSObject, WKURLSchemeHandler {
         case "wasm": return "application/wasm"
         default: return "application/octet-stream"
         }
+    }
+}
+
+/// Avisa de cada toque sin quedárselo.
+private final class TouchReportingView: UIView {
+    var onTouch: (() -> Void)?
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        onTouch?()
+        return super.hitTest(point, with: event)
     }
 }

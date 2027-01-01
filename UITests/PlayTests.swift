@@ -40,6 +40,43 @@ final class PlayTests: XCTestCase {
         }
     }
 
+    /// Borra un script que el motor ya ha compilado y comprueba que la herramienta lo recupera.
+    func testToolsDecompileWithEachEngine() throws {
+        for version in try versions() {
+            XCTContext.runActivity(named: "Descompilar con Ren'Py \(version)") { _ in
+                do { try decompile(version) } catch { XCTFail("Ren'Py \(version): \(error)") }
+            }
+            app.terminate()
+        }
+    }
+
+    private func decompile(_ version: String) throws {
+        let script = try appData().appendingPathComponent("Documents/JoiPlay/games/demo-\(version)/game/script.rpy")
+        guard FileManager.default.fileExists(atPath: script.path + "c") else { throw Failure("script.rpy no está compilado") }
+        try FileManager.default.removeItem(at: script)
+
+        openApp()
+        let card = app.buttons["Ajustes de Demo \(version)"]
+        guard card.waitForExistence(timeout: 20) else { throw Failure("no está en la biblioteca") }
+        card.tap()
+        let tool = app.buttons["Descompilar scripts"]
+        for _ in 0..<4 where !tool.exists || !tool.isHittable { app.swipeUp() }
+        tool.tap()
+        app.alerts.buttons["Descompilar"].tap()
+        // El motor lo hace al arrancar y después la app se cierra sola.
+        guard app.wait(for: .notRunning, timeout: 120) else {
+            capture("\(version)-3-sin-descompilar")
+            throw Failure("la app no se ha cerrado")
+        }
+        let recovered = (try? String(contentsOf: script, encoding: .utf8)) ?? ""
+        XCTAssertTrue(recovered.contains("label start:"), "Ren'Py \(version): script.rpy no es el esperado: \(recovered.prefix(300))")
+
+        app.launch()
+        let result = app.alerts.staticTexts.matching(NSPredicate(format: "label CONTAINS 'descompilado'")).firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 20), "Ren'Py \(version): no se ve el resultado")
+        capture("\(version)-3-descompilado")
+    }
+
     /// Cada prueba cierra la app con un juego abierto, y en el siguiente arranque JoiPlay avisa de ello.
     private func openApp() {
         app.launch()

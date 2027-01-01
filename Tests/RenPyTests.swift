@@ -93,7 +93,7 @@ final class RenPyTests: TemporaryFolderTestCase {
         XCTAssertEqual(RenPyTool.summary(of: .decompile, title: "X", log: "Decompiled a\n\nFailed at decompiling b\nDecompiled c"),
                        "Se han descompilado 2 archivos de «X». Con 1 no se ha podido.")
         XCTAssertEqual(RenPyTool.summary(of: .decompile, title: "X", log: "OK a\nERROR b\n"),
-                       "Se han descompilado 1 archivos de «X». Con 1 no se ha podido.")
+                       "Se ha descompilado 1 archivo de «X». Con 1 no se ha podido.")
         XCTAssertTrue(RenPyTool.summary(of: .unpack, title: "X", log: "").hasPrefix("No se ha podido"))
     }
 

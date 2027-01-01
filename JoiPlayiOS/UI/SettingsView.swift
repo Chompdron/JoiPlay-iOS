@@ -14,6 +14,15 @@ struct SettingsView: View {
                 RenPySettingsSections(settings: $appState.settings)
                 GamepadSettingsSections(settings: $appState.settings)
                 Section {
+                    Picker("Cerrar por inactividad", selection: $appState.settings.screenTimeout) {
+                        ForEach(Settings.screenTimeouts, id: \.self) { minutes in
+                            Text(minutes == 0 ? "Nunca" : "\(minutes) minutos").tag(minutes)
+                        }
+                    }
+                } footer: {
+                    Text("Cierra el juego si pasa ese tiempo sin usarse. En los de Ren'Py hace antes un guardado rápido.")
+                }
+                Section {
                     LabeledContent("Parches", value: hasUserPatches ? "Los tuyos" : "Los de JoiPlay")
                 } footer: {
                     Text("Para usar tus propios parches de Ren'Py, guarda un patches.json en la carpeta JoiPlay de la app Archivos.")

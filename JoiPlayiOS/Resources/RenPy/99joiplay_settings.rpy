@@ -37,6 +37,21 @@ init 999 python hide:
         config.keymap["joiplay_developer"] = ["K_HOME"]
         config.underlay.append(renpy.Keymap(joiplay_developer=_jp_developer_menu))
 
+    # El motor solo sabe hacer vibrar los Android. Aquí se lo pide al panel del juego.
+    try:
+        import ctypes as _jp_ctypes
+
+        _jp_post = _jp_ctypes.CDLL(None).renplay_bridge_post_rpc_reply
+        _jp_post.argtypes = [_jp_ctypes.c_char_p]
+        _jp_post.restype = None
+
+        def _jp_vibrate(duration):
+            _jp_post(('{"op": "vibrate", "duration": %f}' % duration).encode("ascii"))
+
+        renpy.vibrate = _jp_vibrate
+    except Exception:
+        pass
+
     print("JoiPlay: autosave_on_choice=%r gl2=%r" % (config.autosave_on_choice, getattr(config, "gl2", None)))
 
 init 1701 python hide:

@@ -15,7 +15,7 @@ Versión para iPhone y iPad de JoiPlay, centrada en los juegos de Ren'Py. Necesi
 | HTML, RPG Maker MV/MZ, TyranoBuilder, Twine | Se abren en WebKit. Faltan `nwjsapi.js` y los parches de Android, así que los juegos que usan funciones de NW.js pueden fallar. |
 | RPG Maker XP/VX/VX Ace, Ruffle, Godot, Construct, Electron | Todavía no. |
 
-Para Ren'Py están los mismos ajustes que en Android (trucos, autoguardado, interfaz de móvil, sincronización vertical, menos memoria, redibujar menos, renderizador antiguo y recompilar), los parches de compatibilidad de `patches.json`, y las herramientas para desempaquetar `.rpa` y descompilar `.rpyc`.
+Para Ren'Py están los mismos ajustes que en Android (trucos, autoguardado, interfaz de móvil, sincronización vertical, menos memoria, redibujar menos, renderizador antiguo, recompilar y cerrar por inactividad), la vibración, los parches de compatibilidad de `patches.json`, y las herramientas para desempaquetar `.rpa` y descompilar `.rpyc`.
 
 Además, en iOS:
 

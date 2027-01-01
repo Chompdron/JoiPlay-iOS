@@ -81,7 +81,7 @@ enum RenPyTool: String, Codable {
             return "No se ha podido \(action) «\(title)» o no había nada que hacer. Mira el registro del juego."
         }
         let verb = tool == .decompile ? "descompilado" : "desempaquetado"
-        let result = "Se han \(verb) \(done) archivos de «\(title)»."
+        let result = (done == 1 ? "Se ha \(verb) 1 archivo" : "Se han \(verb) \(done) archivos") + " de «\(title)»."
         return failed == 0 ? result : result + " Con \(failed) no se ha podido."
     }
 

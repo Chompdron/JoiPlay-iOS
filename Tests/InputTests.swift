@@ -20,6 +20,24 @@ final class InputTests: TemporaryFolderTestCase {
     }
 
     @MainActor
+    func testInactivityClosesTheGameOnce() {
+        func expired(_ monitor: InactivityMonitor, _ seconds: ClosedRange<Int>) -> [Int] {
+            seconds.filter { monitor.expires(now: TimeInterval($0)) }
+        }
+        let monitor = InactivityMonitor(minutes: 5, now: 0)
+        XCTAssertEqual(expired(monitor, 1...200), [])
+        monitor.touch(now: 200)
+        XCTAssertEqual(expired(monitor, 201...1000), [500])
+
+        // El rato que la app pasa en segundo plano no cuenta.
+        let paused = InactivityMonitor(minutes: 5, now: 0)
+        XCTAssertEqual(expired(paused, 1...10), [])
+        XCTAssertEqual(expired(paused, 5000...6000), [5300])
+
+        XCTAssertEqual(expired(InactivityMonitor(minutes: Settings().screenTimeout, now: 0), 1...9000), [])
+    }
+
+    @MainActor
     func testGamepadZones() {
         let pad = VirtualGamepadView(settings: .defaults())
         pad.frame = CGRect(x: 0, y: 0, width: 844, height: 390)
