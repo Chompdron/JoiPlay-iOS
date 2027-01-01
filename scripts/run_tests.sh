@@ -3,7 +3,8 @@
 # Necesita un Mac con Apple Silicon. Deja en dist/ los resultados y las capturas.
 #
 # Uso: scripts/run_tests.sh [versiones de Ren'Py...]   (las mismas que fetch_engines.sh)
-# Con SOLO="testScreens ..." ejecuta esas pruebas de PlayTests y no todas.
+# Con SOLO="testScreens ..." ejecuta esas pruebas de PlayTests y no todas, y con SIMULADOR="iPad" usa
+# ese modelo.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -27,7 +28,7 @@ for framework in Vendor/Frameworks/*.framework; do
 done
 
 xcodegen generate --quiet
-simulator="$(python3 scripts/pick_simulator.py)"
+simulator="$(python3 scripts/pick_simulator.py "${SIMULADOR:-}")"
 xcrun simctl boot "$simulator" 2>/dev/null || true
 
 rm -rf dist/unitarias.xcresult dist/juego.xcresult dist/capturas dist/registros

@@ -17,6 +17,9 @@ on:
       solo:
         description: 'Pruebas de PlayTests.swift separadas por espacios. Vacío: todas.'
         default: ''
+      simulador:
+        description: 'Modelo para las pruebas, por ejemplo "iPad". Vacío: un iPhone.'
+        default: ''
 
 permissions:
   contents: read
@@ -47,6 +50,7 @@ jobs:
         env:
           MOTORES: ${{ inputs.motores }}
           SOLO: ${{ inputs.solo }}
+          SIMULADOR: ${{ inputs.simulador }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
