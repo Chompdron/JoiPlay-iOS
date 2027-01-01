@@ -77,11 +77,17 @@ final class WebGameViewController: UIViewController, GameScreen, WKUIDelegate, W
         webView.uiDelegate = self
         webView.navigationDelegate = self
         webView.customUserAgent = page.userAgent
+        // Negro hasta que llega la página.
+        webView.isOpaque = false
+        webView.backgroundColor = .black
         view.addSubview(webView)
         addControls()
 
         if let url = Self.url(forPath: page.path, host: page.host) { webView.load(URLRequest(url: url)) }
     }
+
+    /// Desde aquí, el fondo que la página no pinte es blanco, como en un navegador.
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { webView.isOpaque = true }
 
     /// Página inicial relativa a la carpeta del juego. MV la trae en `www/`.
     static func entryPath(for game: Game) -> String {
@@ -141,8 +147,7 @@ final class WebGameViewController: UIViewController, GameScreen, WKUIDelegate, W
     }
 
     func sendKey(code: Int, down: Bool) {
-        guard let key = AndroidKey(code: code) else { return }
-        runWithKey("send(type);", key: key.jsKey, known: key, type: down ? "keydown" : "keyup")
+        if let key = AndroidKey(code: code) { send([down ? "keydown" : "keyup"], key: key.jsKey, known: key, queue: key.jsCode) }
     }
 
     /// Para los juegos que leen el teclado sin tener un campo de texto, como los de Flash.
@@ -153,33 +158,31 @@ final class WebGameViewController: UIViewController, GameScreen, WKUIDelegate, W
         }
     }
 
-    /// Pulsa y suelta una tecla. Muchos juegos miran el teclado una vez por fotograma: no se suelta hasta
-    /// que han pasado varios, por lento que vaya el juego. Las teclas siguientes esperan su turno.
     private func tap(key: String, code: Int?) {
-        runWithKey("""
-        const frames = async (count) => { while (count-- > 0) await new Promise(requestAnimationFrame); };
-        window.joiplayTyping = (window.joiplayTyping || Promise.resolve()).then(async () => {
-          send('keydown');
-          await Promise.all([frames(3), new Promise(done => setTimeout(done, 100))]);
-          send('keyup');
-          await frames(2);
-        });
-        """, key: key, known: code.flatMap { AndroidKey(code: $0) })
+        send(["keydown", "keyup"], key: key, known: code.flatMap { AndroidKey(code: $0) }, queue: "texto")
     }
 
-    /// Los juegos escuchan en `document`: el evento sale del elemento activo para que suba hasta él.
-    private func runWithKey(_ script: String, key: String, known: AndroidKey?, type: String = "") {
-        let send = """
-        const send = (type) => {
-          const e = new KeyboardEvent(type, {key: key, code: code, bubbles: true, cancelable: true});
-          Object.defineProperty(e, 'keyCode', {get: () => keyCode});
-          Object.defineProperty(e, 'which', {get: () => keyCode});
-          (document.activeElement || document.body || document).dispatchEvent(e);
-        };
-
+    /// Muchos juegos miran el teclado una vez por fotograma: una tecla no se suelta hasta que han pasado
+    /// varios, por corto que sea el toque o lento que vaya el juego.
+    /// - queue: lo de una misma cola sale por orden; lo de colas distintas, a la vez.
+    private func send(_ types: [String], key: String, known: AndroidKey?, queue: String) {
+        // Los juegos escuchan en `document`: el evento sale del elemento activo para que suba hasta él.
+        let script = """
+        const frames = async (count) => { while (count-- > 0) await new Promise(requestAnimationFrame); };
+        const queues = window.joiplayKeys = window.joiplayKeys || {};
+        for (const type of types) {
+          queues[queue] = (queues[queue] || Promise.resolve()).then(async () => {
+            const e = new KeyboardEvent(type, {key: key, code: code, bubbles: true, cancelable: true});
+            Object.defineProperty(e, 'keyCode', {get: () => keyCode});
+            Object.defineProperty(e, 'which', {get: () => keyCode});
+            (document.activeElement || document.body || document).dispatchEvent(e);
+            if (type == 'keydown') await Promise.all([frames(3), new Promise(done => setTimeout(done, 100))]);
+            else await frames(2);
+          });
+        }
         """
-        webView.callAsyncJavaScript(send + script, arguments: [
-            "type": type, "key": key, "code": known?.jsCode ?? "", "keyCode": known?.jsKeyCode ?? 0,
+        webView.callAsyncJavaScript(script, arguments: [
+            "types": types, "key": key, "code": known?.jsCode ?? "", "keyCode": known?.jsKeyCode ?? 0, "queue": queue,
         ], in: nil, in: .page, completionHandler: nil)
     }
 }

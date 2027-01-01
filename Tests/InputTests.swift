@@ -80,19 +80,21 @@ final class InputTests: TemporaryFolderTestCase {
         try await waitForTitle("tecla 88 x", in: controller.webView)
     }
 
-    /// El juego mira el teclado una vez por fotograma, y cada fotograma dura más que una pulsación corta.
+    /// El juego mira el teclado una vez por fotograma, y cada fotograma dura más que un toque corto.
     @MainActor
-    func testTypedKeysReachSlowWebGames() async throws {
+    func testShortKeysReachSlowWebGames() async throws {
         try write("index.html", """
         <html><body><script>
-        var down = false, before = false, count = 0;
-        document.addEventListener('keydown', function(e) { if (e.key == 'l') down = true; });
-        document.addEventListener('keyup', function(e) { if (e.key == 'l') down = false; });
+        var down = {}, before = {}, seen = '';
+        document.addEventListener('keydown', function(e) { down[e.key] = true; });
+        document.addEventListener('keyup', function(e) { down[e.key] = false; });
         function frame() {
           var start = performance.now();
           while (performance.now() - start < 150) {}
-          if (down && !before) document.title = 'pulsada ' + (++count);
-          before = down;
+          for (var key in down) {
+            if (down[key] && !before[key]) document.title = 'visto ' + (seen += key);
+            before[key] = down[key];
+          }
           requestAnimationFrame(frame);
         }
         document.title = 'listo';
@@ -102,9 +104,12 @@ final class InputTests: TemporaryFolderTestCase {
         let (controller, window) = try open(Game(title: "Web", id: "web", folder: folder.path, type: "html"))
         defer { window.isHidden = true }
         try await waitForTitle("listo", in: controller.webView)
+        controller.sendKey(code: 52, down: true)
+        controller.sendKey(code: 52, down: false)
+        try await waitForTitle("visto x", in: controller.webView)
         let keyboard = try XCTUnwrap(controller.view.subviews.compactMap { $0 as? KeyboardInputView }.first)
         keyboard.insertText("ll")
-        try await waitForTitle("pulsada 2", in: controller.webView)
+        try await waitForTitle("visto xll", in: controller.webView)
     }
 
     /// La ventana tiene que estar a la vista: si no, la página no dibuja fotogramas.
