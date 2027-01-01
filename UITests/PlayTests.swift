@@ -40,6 +40,70 @@ final class PlayTests: XCTestCase {
         }
     }
 
+    /// El panel de dentro del juego: guardar, salir y abrir esa partida desde JoiPlay.
+    func testPanelSavesAndQuits() throws {
+        let version = try XCTUnwrap(versions().last)
+        let folder = try gameFolder(version)
+        // En vertical, los puntos del juego y los de la pantalla del simulador son los mismos.
+        let settings = folder.appendingPathComponent("settings.json")
+        let original = try Data(contentsOf: settings)
+        defer { try? original.write(to: settings) }
+        try JSONSerialization.data(withJSONObject: ["renpy": [
+            "renpy_engine": ["string": version], "renpy_orientation": ["string": "portrait"],
+        ]]).write(to: settings)
+
+        openApp()
+        let card = app.buttons["Jugar a Demo \(version)"]
+        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        card.tap()
+        try waitForPhrases(1, of: version, timeout: 120)
+        sleep(3)
+        for phrase in 2...3 {
+            screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            try waitForPhrases(phrase, of: version, timeout: 20)
+        }
+        try tapInGame("Panel de JoiPlay")
+        capture("panel-1")
+        try tapInGame("Herramientas")
+        capture("panel-2-herramientas")
+        try tapInGame("Guardado rápido")
+        let save = folder.appendingPathComponent("saves/quick-1-LT1.save").path
+        let saved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in FileManager.default.fileExists(atPath: save) }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [saved], timeout: 15), .completed, "no se ha guardado la partida")
+        try tapInGame("Panel de JoiPlay")
+        try tapInGame("Salir del juego")
+        capture("panel-3-salir")
+        try tapInGame("Salir")
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 30), "la app sigue abierta")
+
+        app.launch()
+        XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 3), "salir desde el panel no es un cierre de golpe")
+        app.buttons["Ajustes de Demo \(version)"].tap()
+        app.buttons["Partidas guardadas"].tap()
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Rápida 1'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        capture("panel-4-partidas")
+        row.tap()
+        let log = try waitForPhrases(1, of: version, timeout: 60)
+        sleep(3)
+        capture("panel-5-desde-la-partida")
+        XCTAssertFalse(log.contains("PRUEBA etiqueta start\n"), "el juego ha empezado desde el principio")
+    }
+
+    /// Toca un botón del panel, que está encima del juego.
+    private func tapInGame(_ label: String) throws {
+        let button = app.buttons[label].firstMatch
+        let deadline = Date(timeIntervalSinceNow: 15)
+        while !button.exists {
+            guard Date() < deadline else { capture("sin-\(label)"); throw Failure("no está el botón «\(label)»") }
+            usleep(300_000)
+        }
+        let frame = button.frame
+        screen.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
+        sleep(1)
+    }
+
     /// Borra un script que el motor ya ha compilado y comprueba que la herramienta lo recupera.
     func testToolsDecompileWithEachEngine() throws {
         for version in try versions() {
@@ -51,7 +115,7 @@ final class PlayTests: XCTestCase {
     }
 
     private func decompile(_ version: String) throws {
-        let script = try appData().appendingPathComponent("Documents/JoiPlay/games/demo-\(version)/game/script.rpy")
+        let script = try gameFolder(version).appendingPathComponent("game/script.rpy")
         guard FileManager.default.fileExists(atPath: script.path + "c") else { throw Failure("script.rpy no está compilado") }
         try FileManager.default.removeItem(at: script)
 
@@ -92,14 +156,20 @@ final class PlayTests: XCTestCase {
         // La primera vez se descomprime el motor y se compila el juego.
         try waitForPhrases(1, of: version, timeout: 180)
         sleep(4)
-        let start = capture("\(version)-1-inicio")
-        XCTAssertGreaterThan(start, 50, "Ren'Py \(version): la pantalla está vacía")
-        for phrase in 2...4 {
+        check(capture("\(version)-1-fondo"), version)
+        for phrase in 2...6 {
             screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             try waitForPhrases(phrase, of: version, timeout: 20)
         }
-        sleep(1)
-        capture("\(version)-2-tras-tocar")
+        sleep(2)
+        check(capture("\(version)-2-personaje"), version)
+    }
+
+    private func check(_ look: Look, _ version: String) {
+        // Solo con el texto sobre negro hay unos 50 colores.
+        XCTAssertGreaterThan(look.colors, 300, "Ren'Py \(version): no se ven las imágenes")
+        // El juego es 16:9 y deja franjas negras, pero ocupa todo el ancho o todo el alto.
+        XCTAssertGreaterThan(look.lit, 0.55, "Ren'Py \(version): el juego no ocupa la pantalla")
     }
 
     private struct Failure: Error, CustomStringConvertible {
@@ -119,13 +189,19 @@ final class PlayTests: XCTestCase {
         return data
     }
 
+    private func gameFolder(_ version: String) throws -> URL {
+        try appData().appendingPathComponent("Documents/JoiPlay/games/demo-\(version)")
+    }
+
     private func versions() throws -> [String] {
         let games = try appData().appendingPathComponent("Documents/JoiPlay/games").path
         return try FileManager.default.contentsOfDirectory(atPath: games)
             .filter { $0.hasPrefix("demo-") }.map { String($0.dropFirst(5)) }.sorted()
     }
 
-    private func waitForPhrases(_ count: Int, of version: String, timeout: TimeInterval) throws {
+    /// Devuelve el registro hasta ese momento.
+    @discardableResult
+    private func waitForPhrases(_ count: Int, of version: String, timeout: TimeInterval) throws -> String {
         let file = try appData()
             .appendingPathComponent("Library/Application Support/logs/demo-\(version)/renplay_session.log")
         let deadline = Date(timeIntervalSinceNow: timeout)
@@ -133,16 +209,21 @@ final class PlayTests: XCTestCase {
         // No tiene sentido esperar más si la app se ha cerrado o el juego ha dado un error.
         while Date() < deadline, app.state != .notRunning, !log.contains("an uncaught exception occurred") {
             log = (try? Data(contentsOf: file)).map { String(decoding: $0, as: UTF8.self) } ?? ""
-            if log.components(separatedBy: "PRUEBA frase").count > count { return }
+            if log.components(separatedBy: "PRUEBA frase").count > count { return log }
             usleep(300_000)
         }
         capture("\(version)-fallo")
         throw Failure("no ha llegado a la frase \(count); app \(app.state.rawValue). Registro:\n\(log.suffix(1500))")
     }
 
-    /// Guarda una captura y devuelve cuántos colores distintos tiene en miniatura.
+    /// Colores distintos de una captura en miniatura y parte de ella que no es negra.
+    private struct Look {
+        var colors = 0
+        var lit = 0.0
+    }
+
     @discardableResult
-    private func capture(_ name: String) -> Int {
+    private func capture(_ name: String) -> Look {
         let image = XCUIScreen.main.screenshot().image
         let attachment = XCTAttachment(image: image)
         attachment.name = name
@@ -153,8 +234,9 @@ final class PlayTests: XCTestCase {
         var pixels = [UInt32](repeating: 0, count: side * side)
         guard let source = image.cgImage, let context = CGContext(
             data: &pixels, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
-            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return 0 }
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return Look() }
         context.draw(source, in: CGRect(x: 0, y: 0, width: side, height: side))
-        return Set(pixels).count
+        let lit = pixels.filter { pixel in (0..<3).contains { (pixel >> ($0 * 8)) & 0xFF > 16 } }.count
+        return Look(colors: Set(pixels).count, lit: Double(lit) / Double(pixels.count))
     }
 }

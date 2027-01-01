@@ -1232,6 +1232,32 @@ static const void * volatile g_renplay_symbol_anchors[] = {
     (const void *)&renplay_bridge_notify_engine_ready,
 };
 
+// JoiPlay addition. Since iOS 27, -[UIApplication statusBarOrientation] does nothing and reports an
+// unknown orientation. SDL 2 relies on it to tell landscape from portrait, so it squeezed landscape
+// games into a portrait view. Answer with the actual shape of the game window instead.
+static UIInterfaceOrientation renplay_status_bar_orientation(id self, SEL _cmd) {
+    (void)self;
+    (void)_cmd;
+    UIWindowScene *scene = renplay_resolve_target_scene();
+    CGSize size = scene.screen.bounds.size;
+    for (UIWindow *window in scene.windows) {
+        if (renplay_is_sdl_window_object(window)) {
+            size = window.bounds.size;
+            break;
+        }
+    }
+    BOOL landscape = size.width > size.height;
+    UIInterfaceOrientation orientation = UIInterfaceOrientationUnknown;
+    if (@available(iOS 16.0, *)) {
+        orientation = scene.effectiveGeometry.interfaceOrientation;
+    }
+    if (orientation != UIInterfaceOrientationUnknown &&
+        UIInterfaceOrientationIsLandscape(orientation) == landscape) {
+        return orientation;
+    }
+    return landscape ? UIInterfaceOrientationLandscapeRight : UIInterfaceOrientationPortrait;
+}
+
 void renplay_install_sdl_scene_bridge(void) {
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
@@ -1258,6 +1284,10 @@ void renplay_install_sdl_scene_bridge(void) {
         Method s2 = class_getInstanceMethod(cls, @selector(renplay_sendEvent:));
         if (s1 && s2) {
             method_exchangeImplementations(s1, s2);
+        }
+        Method o = class_getInstanceMethod([UIApplication class], NSSelectorFromString(@"statusBarOrientation"));
+        if (o) {
+            method_setImplementation(o, (IMP)renplay_status_bar_orientation);
         }
     });
 }

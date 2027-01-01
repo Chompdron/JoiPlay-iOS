@@ -31,12 +31,13 @@ for name, devices in runtimes.items():
         continue
     for device in devices:
         if device["name"].startswith("iPhone"):
-            # Mejor la más nueva que no pase de la del SDK.
-            candidates.append((version(runtime) <= sdk, version(runtime), preferred(device["name"]),
+            # La versión mayor de iOS que no pase de la del SDK; dentro de ella manda el modelo.
+            number = version(runtime)
+            candidates.append((number <= sdk, number[0], preferred(device["name"]), number,
                                device["name"], device["udid"]))
 if not candidates:
     raise SystemExit("No hay ningún iPhone en el simulador: instala uno desde Xcode.")
 best = max(candidates)
-print(f"Simulador: {best[3]}, iOS {'.'.join(map(str, best[1]))}. "
-      f"Hay: {', '.join(sorted({c[3] for c in candidates}))}", file=sys.stderr)
+print(f"Simulador: {best[4]}, iOS {'.'.join(map(str, best[3]))}. "
+      f"Hay: {', '.join(sorted({c[4] + ' (' + '.'.join(map(str, c[3])) + ')' for c in candidates}))}", file=sys.stderr)
 print(best[-1])

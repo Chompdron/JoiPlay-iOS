@@ -75,9 +75,10 @@ final class RenPyLauncher {
         }
         status("Abriendo \(game.title)…")
 
+        renplay_capture_window_scene()
+        showSplash(for: launch)
+        await rotate(to: RenPyOrientation(settings: launch.settings))
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Never, Error>) in
-            renplay_capture_window_scene()
-            showSplash(for: launch)
             // Con un Timer y no con GCD: mientras el motor bloquea este hilo, SDL sigue atendiendo
             // el run loop, y así la cola principal (teclado, UIKit) también avanza.
             let timer = Timer(timeInterval: 0.18, repeats: false) { [self] _ in
@@ -168,7 +169,6 @@ final class RenPyLauncher {
         launch.tool?.setEnvironment()
 
         renplay_clear_smb_mount()
-        renplay_set_preferred_orientation(RenPyOrientation(settings: settings).bridgeMode)
         if safeMode { renplay_configure_gestures(0, 0, 0, 0, 0, 0, 0) } else { hud.gestures.apply() }
 
         renplay_capture_window_scene()
@@ -228,6 +228,21 @@ final class RenPyLauncher {
         let detail = String(cString: message)
         return RenPyLaunchError.engine(
             detail.isEmpty ? "El motor se ha cerrado con el código \(code). Mira el registro del juego." : detail)
+    }
+
+    /// Gira la pantalla y espera a que termine: si el motor arranca a medio giro, el juego cambia de
+    /// tamaño mientras carga.
+    private func rotate(to orientation: RenPyOrientation) async {
+        renplay_set_preferred_orientation(orientation.bridgeMode)
+        guard orientation != .any, let scene = activeScene else { return }
+        func isReady() -> Bool {
+            let size = scene.effectiveGeometry.coordinateSpace.bounds.size
+            return (size.width > size.height) == (orientation == .landscape)
+        }
+        guard !isReady() else { return }
+        // En un iPad con ventanas la app no puede girar: no hay que esperar para siempre.
+        for _ in 0..<30 where !isReady() { try? await Task.sleep(for: .milliseconds(50)) }
+        try? await Task.sleep(for: .milliseconds(400))
     }
 
     private func hideAppWindows() -> [(UIWindow, UIViewController?)] {
