@@ -1,0 +1,244 @@
+import Foundation
+import RenPlayCore
+
+@MainActor
+final class AppState: ObservableObject {
+    /// Tarea en curso: tapa la interfaz mientras dura.
+    struct Activity {
+        var title: String
+        var detail = ""
+        var fraction: Double?
+    }
+
+    struct Message: Identifiable {
+        let id = UUID()
+        var title: String
+        var text: String
+        var actionTitle: String?
+        var action: () -> Void = {}
+    }
+
+    struct PasswordRequest: Identifiable {
+        let id = UUID()
+        var url: URL
+        var wasWrong: Bool
+    }
+
+    struct OpenGame: Identifiable {
+        var id: String { game.id }
+        var game: Game
+        var screen: GameScreen
+    }
+
+    @Published private(set) var games: [Game] = []
+    @Published var settings: Settings {
+        didSet { if settings != oldValue { report { try SettingsStore.save(settings) } } }
+    }
+    @Published private(set) var activity: Activity?
+    @Published var message: Message?
+    @Published var passwordRequest: PasswordRequest?
+    @Published var openGame: OpenGame?
+
+    let renpy = RenPyRuntime()
+    private let runtimes = RuntimeManager.shared
+
+    init() {
+        settings = Settings.defaults()
+        if runtimes.providers.isEmpty {
+            runtimes.register(renpy)
+            runtimes.register(WebRuntime())
+        }
+        report { try Paths.bootstrap() }
+        report { settings = try SettingsStore.load() }
+        report { games = try GameMapStore.load() }
+        addNewFolders()
+        if let result = RenPyTool.takeLastResult() { message = Message(title: "Ren'Py", text: result) }
+    }
+
+    // MARK: - Biblioteca
+
+    /// Añade los juegos copiados a mano en `JoiPlay/games`. Devuelve cuántos eran.
+    @discardableResult
+    func addNewFolders() -> Int {
+        let folders = GameImporter.newFolders(besides: games)
+        for folder in folders { add(GameImporter.describe(folder, id: folder.lastPathComponent)) }
+        return folders.count
+    }
+
+    func rename(_ game: Game, to title: String) {
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return }
+        update(game) { $0.title = title }
+    }
+
+    /// Borra el juego, pero deja una copia de las partidas por si se vuelve a añadir.
+    func delete(_ game: Game) {
+        _ = try? SaveManager().createBackup(of: game.savesURL, to: backupsURL(for: game), maxBackups: 3, skipIfUnchanged: true)
+        report {
+            if FileManager.default.fileExists(atPath: game.folder) {
+                try FileManager.default.removeItem(at: game.folderURL)
+            }
+            try? FileManager.default.removeItem(at: game.logsURL)
+            games.removeAll { $0.id == game.id }
+            try GameMapStore.save(games)
+        }
+    }
+
+    func backupsURL(for game: Game) -> URL {
+        Paths.backups.appendingPathComponent(game.id, isDirectory: true)
+    }
+
+    private func add(_ game: Game) {
+        games.removeAll { $0.id == game.id }
+        games.append(game)
+        games.sort { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        report { try GameMapStore.save(games) }
+    }
+
+    private func update(_ game: Game, _ change: (inout Game) -> Void) {
+        guard var changed = games.first(where: { $0.id == game.id }) else { return }
+        change(&changed)
+        add(changed)
+    }
+
+    // MARK: - Importar
+
+    func importItems(_ urls: [URL]) {
+        Task { for url in urls { await importItem(url, password: nil) } }
+    }
+
+    func retryImport(_ request: PasswordRequest, password: String) {
+        Task { await importItem(request.url, password: password) }
+    }
+
+    private func importItem(_ url: URL, password: String?) async {
+        activity = Activity(title: "Importando \(url.lastPathComponent)", fraction: 0)
+        defer { activity = nil }
+        let progress = progressHandler()
+        do {
+            add(try await Task.detached(priority: .userInitiated) {
+                try GameImporter.importItem(at: url, password: password, progress: progress)
+            }.value)
+            // Lo que otra app envía a JoiPlay llega como copia: ya no hace falta.
+            if url.path.contains("/Documents/Inbox/") { try? FileManager.default.removeItem(at: url) }
+        } catch ArchiveError.encryptedArchive {
+            passwordRequest = PasswordRequest(url: url, wasWrong: false)
+        } catch ArchiveError.wrongArchivePassword {
+            passwordRequest = PasswordRequest(url: url, wasWrong: password != nil)
+        } catch {
+            message = Message(title: "No se ha podido importar", text: Self.describe(error))
+        }
+    }
+
+    // MARK: - Jugar y herramientas
+
+    func launch(_ game: Game, saveSlot: String? = nil) {
+        run("Abriendo \(game.title)") { [self] status in
+            guard let runtime = runtimes.runtime(for: game.type) else {
+                throw RuntimeError.unsupportedType(game.type)
+            }
+            update(game) { $0.playCount = ($0.playCount ?? 0) + 1 }
+            let request = runtimes.makeLaunchRequest(game: game, settings: settings, saveSlot: saveSlot)
+            let screen = try await runtime.start(request, status: status)
+            screen.onExit = { [weak self] in self?.openGame = nil }
+            openGame = OpenGame(game: game, screen: screen)
+        }
+    }
+
+    func unpack(_ game: Game, deletingArchives: Bool) {
+        guard activity == nil else { return }
+        activity = Activity(title: "Desempaquetando \(game.title)", fraction: 0)
+        let progress = progressHandler()
+        Task {
+            let result = await Task.detached(priority: .userInitiated) {
+                RenPyArchives.unpack(game, deletingArchives: deletingArchives, progress: progress)
+            }.value
+            activity = nil
+            var text = "Archivos desempaquetados: \(result.unpacked)."
+            if result.failed > 0 { text += " Con \(result.failed) no se ha podido." }
+            guard !result.unreadable.isEmpty else {
+                message = Message(title: game.title, text: text)
+                return
+            }
+            text += "\n\n\(result.unreadable.joined(separator: ", ")) usa un formato propio del juego. Se puede desempaquetar con su motor; JoiPlay se cerrará al terminar."
+            message = Message(title: game.title, text: text, actionTitle: "Usar el motor") { [weak self] in
+                self?.runTool(deletingArchives ? .unpackAndDelete : .unpack, on: game)
+            }
+        }
+    }
+
+    func confirmDecompile(_ game: Game) {
+        message = Message(
+            title: "¿Descompilar \(game.title)?",
+            text: "Crea los .rpy que falten a partir de los .rpyc. JoiPlay se cerrará al terminar; al volver a abrirla verás el resultado.",
+            actionTitle: "Descompilar"
+        ) { [weak self] in self?.runTool(.decompile, on: game) }
+    }
+
+    private func runTool(_ tool: RenPyTool, on game: Game) {
+        run(tool.progressText) { [self] status in
+            try await renpy.run(tool, runtimes.makeLaunchRequest(game: game, settings: settings), status: status)
+        }
+    }
+
+    private func run(_ title: String, _ work: @escaping (@escaping (String) -> Void) async throws -> Void) {
+        guard activity == nil else { return }
+        activity = Activity(title: title)
+        Task {
+            do {
+                try await work { [weak self] in self?.activity?.detail = $0 }
+            } catch {
+                message = Message(title: "No se ha podido abrir", text: Self.describe(error))
+            }
+            activity = nil
+        }
+    }
+
+    // MARK: - Avisos
+
+    func report(_ work: () throws -> Void) {
+        do { try work() } catch { message = Message(title: "Error", text: Self.describe(error)) }
+    }
+
+    static func describe(_ error: Error) -> String {
+        switch error {
+        case ArchiveError.unsupportedArchiveFormat(let format):
+            return format.isEmpty ? "No es un archivo comprimido." : "JoiPlay no puede abrir archivos .\(format)."
+        case ArchiveError.encryptedArchive, ArchiveError.wrongArchivePassword:
+            return "El archivo tiene contraseña."
+        case ArchiveError.unsafePath:
+            return "El archivo intenta escribir fuera de la carpeta del juego. No se ha importado."
+        case let error as ArchiveError:
+            return "El archivo está dañado o incompleto. (\(error.localizedDescription))"
+        default:
+            return error.localizedDescription
+        }
+    }
+
+    /// Los avisos llegan miles de veces por segundo desde otro hilo: basta con diez.
+    private func progressHandler() -> @Sendable (Double, String) -> Void {
+        let limiter = RateLimiter()
+        return { [weak self] fraction, name in
+            guard limiter.allows() else { return }
+            Task { @MainActor [weak self] in
+                guard self?.activity?.fraction != nil else { return }
+                self?.activity?.fraction = fraction
+                self?.activity?.detail = (name as NSString).lastPathComponent
+            }
+        }
+    }
+}
+
+private final class RateLimiter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var last = Date.distantPast
+
+    func allows() -> Bool {
+        lock.withLock {
+            let now = Date()
+            guard now.timeIntervalSince(last) >= 0.1 else { return false }
+            last = now
+            return true
+        }
+    }
+}

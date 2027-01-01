@@ -1,0 +1,111 @@
+import SwiftUI
+
+struct GameDetailView: View {
+    @EnvironmentObject private var appState: AppState
+    @Environment(\.dismiss) private var dismiss
+    let gameID: String
+    @State private var isRenaming = false
+    @State private var isDeleting = false
+    @State private var isUnpacking = false
+    @State private var title = ""
+
+    private var game: Game? { appState.games.first { $0.id == gameID } }
+
+    var body: some View {
+        if let game { content(game) }
+    }
+
+    private func content(_ game: Game) -> some View {
+        List {
+            Section {
+                GameCover(game: game)
+                    .frame(maxWidth: 360)
+                    .frame(maxWidth: .infinity)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                Button { appState.launch(game) } label: {
+                    Label("Jugar", systemImage: "play.fill").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+            }
+            Section {
+                NavigationLink { GameSettingsView(game: game) } label: {
+                    Label("Ajustes del juego", systemImage: "slider.horizontal.3")
+                }
+                if game.isRenPy {
+                    NavigationLink { SavesView(game: game) } label: {
+                        Label("Partidas guardadas", systemImage: "externaldrive")
+                    }
+                    NavigationLink { LogsView(game: game) } label: {
+                        Label("Registros", systemImage: "doc.text")
+                    }
+                }
+            }
+            if game.isRenPy { tools(game) }
+            Section("Información") {
+                LabeledContent("Tipo", value: game.typeName)
+                if let version = game.version { LabeledContent("Versión", value: version) }
+                if game.isRenPy { RenPyEngineInfo(game: game) }
+                LabeledContent("Veces abierto", value: "\(game.playCount ?? 0)")
+                LabeledContent("Carpeta", value: "JoiPlay/games/\(game.folderURL.lastPathComponent)")
+            }
+            Section {
+                Button("Cambiar el nombre", systemImage: "pencil") {
+                    title = game.title
+                    isRenaming = true
+                }
+                Button("Eliminar el juego", systemImage: "trash", role: .destructive) { isDeleting = true }
+            }
+        }
+        .navigationTitle(game.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .alert("Cambiar el nombre", isPresented: $isRenaming) {
+            TextField("Nombre", text: $title)
+            Button("Guardar") { appState.rename(game, to: title) }
+            Button("Cancelar", role: .cancel) {}
+        }
+        .confirmationDialog("¿Eliminar \(game.title)?", isPresented: $isDeleting, titleVisibility: .visible) {
+            Button("Eliminar", role: .destructive) {
+                appState.delete(game)
+                dismiss()
+            }
+        } message: {
+            Text("Se borran los archivos del juego. JoiPlay conserva una copia de las partidas por si lo vuelves a añadir.")
+        }
+    }
+
+    private func tools(_ game: Game) -> some View {
+        Section {
+            Button("Desempaquetar archivos .rpa", systemImage: "shippingbox") { isUnpacking = true }
+                .disabled(RenPyArchives.archives(in: game).isEmpty)
+                .confirmationDialog("Desempaquetar", isPresented: $isUnpacking, titleVisibility: .visible) {
+                    Button("Conservar los .rpa") { appState.unpack(game, deletingArchives: false) }
+                    Button("Borrar los .rpa al terminar", role: .destructive) { appState.unpack(game, deletingArchives: true) }
+                } message: {
+                    Text("Necesita tanto espacio libre como ocupan los .rpa. Solo se borran si se ha extraído todo.")
+                }
+            Button("Descompilar scripts", systemImage: "chevron.left.forwardslash.chevron.right") {
+                appState.confirmDecompile(game)
+            }
+        } header: {
+            Text("Herramientas")
+        } footer: {
+            Text("Para traducir o modificar el juego.")
+        }
+    }
+}
+
+private struct RenPyEngineInfo: View {
+    @EnvironmentObject private var appState: AppState
+    let game: Game
+
+    var body: some View {
+        let settings = SettingsStore.effective(for: game, global: appState.settings)
+        let preferred = settings.renpy[RenPyEnvironment.engineKey]?.stringValue
+        let engine = appState.renpy.catalog.engine(for: game.folderURL, preferred: preferred)
+        LabeledContent("Motor", value: engine.map { "Ren'Py \($0.version)" } ?? "Ninguno")
+    }
+}

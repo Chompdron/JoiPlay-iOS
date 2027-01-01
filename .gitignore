@@ -1,0 +1,12 @@
+.DS_Store
+.build/
+.swiftpm/
+DerivedData/
+build/
+dist/
+*.ipa
+*.xcarchive
+JoiPlayiOS.xcodeproj/
+Vendor/Frameworks/
+Vendor/Engines/
+Vendor/.cache/

@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Ajustes de Ren'Py de JoiPlay (mapa "renpy" de settings.json). En Android los aplica el motor
+# modificado de JoiPlay después del código init del juego; aquí se hace lo mismo sin recompilarlo.
+# Tiene que funcionar con Python 2.7 (Ren'Py 7) y Python 3 (Ren'Py 8).
+
+init 999 python hide:
+    import os as _jp_os
+
+    if "JOIPLAY_AUTOSAVE" in _jp_os.environ:
+        config.autosave_on_choice = _jp_os.environ["JOIPLAY_AUTOSAVE"] == "1"
+
+    # Ren'Py 8.4 quitó el renderizador antiguo: allí este ajuste no tiene efecto.
+    if _jp_os.environ.get("RENPY_DONT_USE_GL2") == "1" and tuple(renpy.version_tuple[:2]) < (8, 4):
+        config.gl2 = False
+
+    # Trucos: la tecla Inicio abre el menú de desarrollador aunque el juego no lo permita, sin
+    # activar config.developer, que cambia el comportamiento de algunos juegos.
+    if _jp_os.environ.get("JOIPLAY_CHEATS") == "1":
+        def _jp_developer_menu():
+            renpy.show_screen("_developer")
+            renpy.restart_interaction()
+
+        config.keymap["joiplay_developer"] = ["K_HOME"]
+        config.underlay.append(renpy.Keymap(joiplay_developer=_jp_developer_menu))
+
+    print("JoiPlay: autosave_on_choice=%r gl2=%r" % (config.autosave_on_choice, getattr(config, "gl2", None)))
+
+init 1701 python hide:
+    import os as _jp_os
+
+    # Ren'Py solo carga estas pantallas en modo desarrollador. El Ren'Py de JoiPlay, siempre.
+    if _jp_os.environ.get("JOIPLAY_CHEATS") == "1" and not config.developer:
+        renpy.load_module("_developer/developer")
+        renpy.load_module("_developer/inspector")
