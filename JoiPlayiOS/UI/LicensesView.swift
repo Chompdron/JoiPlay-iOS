@@ -22,17 +22,16 @@ struct LicensesView: View {
                 notice("PurismCore (Live2D)", engine: "PurismCore6")
                 NavigationLink("Ruffle") { DocumentView(title: "Ruffle", url: RuffleRuntime.folder?.appendingPathComponent("LICENSE_MIT")) }
             }
-            Section {
+            Section("Motor de RPG Maker") {
+                // Sus términos piden este texto, con el mismo tamaño que los demás y con el enlace.
+                Link("mkxp-z-apple-mobile, Copyright (C) 2026 Mateo M., https://github.com/mateo-m/mkxp-z-apple-mobile",
+                     destination: URL(string: "https://github.com/mateo-m/mkxp-z-apple-mobile")!)
                 ForEach(rpgMaker) { component in
                     NavigationLink { DocumentView(title: component.name, text: component.text) } label: {
                         Text(component.name)
                         Text(component.license)
                     }
                 }
-            } header: {
-                Text("Motor de RPG Maker")
-            } footer: {
-                Text("mkxp-z-apple-mobile, Copyright (C) 2026 Mateo M.\nhttps://github.com/mateo-m/mkxp-z-apple-mobile")
             }
         }
         .navigationTitle("Componentes de terceros")
