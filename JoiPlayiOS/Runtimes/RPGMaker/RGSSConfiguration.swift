@@ -56,8 +56,8 @@ struct RGSSConfiguration {
     /// todos sus archivos.
     var missingRTP: String? {
         guard rtps.isEmpty, game.type != "mkxp-z" else { return nil }
-        let ini = names(in: game.folderURL).first { $0.lowercased() == "game.ini" }
-        guard let ini, let data = try? Data(contentsOf: game.folderURL.appendingPathComponent(ini)) else { return nil }
+        guard let ini = names(in: game.folderURL).first(where: { $0.lowercased() == "game.ini" }),
+              let data = try? Data(contentsOf: game.folderURL.appendingPathComponent(ini)) else { return nil }
         for line in String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline) {
             guard let match = line.firstMatch(of: #/^\s*RTP\d?\s*=\s*(.+?)\s*$/#.ignoresCase()) else { continue }
             return String(match.1)
@@ -67,9 +67,10 @@ struct RGSSConfiguration {
 
     /// Carpetas con los recursos comunes de RPG Maker. En Android están dentro de `app`.
     private var rtps: [String] {
-        guard let name = Self.rtpFolders[game.type] else { return [] }
-        let folder = names(in: rtpRoot).first { $0.lowercased() == name.lowercased() }.map(rtpRoot.appendingPathComponent)
-        guard let folder, !names(in: folder).isEmpty else { return [] }
+        guard let expected = Self.rtpFolders[game.type],
+              let name = names(in: rtpRoot).first(where: { $0.lowercased() == expected.lowercased() }) else { return [] }
+        let folder = rtpRoot.appendingPathComponent(name, isDirectory: true)
+        guard !names(in: folder).isEmpty else { return [] }
         let inner = folder.appendingPathComponent("app", isDirectory: true)
         return [(names(in: inner).isEmpty ? folder : inner).path]
     }

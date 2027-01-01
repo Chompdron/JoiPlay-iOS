@@ -158,7 +158,7 @@ struct GodotLibrary {
 
     func setUp(_ workspace: GodotWorkspace, compatibility: Bool) throws -> Int32 {
         typealias SetUp = @convention(c) (Int32, UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>, UnsafePointer<CChar>,
-                                          UnsafePointer<CChar>, @convention(c) () -> Void) -> Int32
+                                          UnsafePointer<CChar>, @Sendable @convention(c) () -> Void) -> Int32
         let setUp = try library.function("joi_godot_setup", as: SetUp.self)
         // El motor guarda estos punteros: no se liberan.
         let arguments = workspace.arguments + Self.driver(for: engine, compatibility: compatibility)
