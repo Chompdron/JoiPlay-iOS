@@ -33,7 +33,7 @@ jobs:
     name: ${{ matrix.trabajo }}
     # macOS 27 con Xcode 27 y los simuladores de iOS 27.
     runs-on: xcode-27
-    timeout-minutes: 40
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -61,6 +61,8 @@ jobs:
       # Con un teclado físico conectado, el simulador no enseña el de la pantalla.
       - run: defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
       - run: scripts/${{ matrix.trabajo == 'ipa' && 'build_ipa' || 'run_tests' }}.sh $MOTORES
+        # Menos que el trabajo, para que dé tiempo a guardar los resultados.
+        timeout-minutes: 35
         env:
           SOLO: ${{ inputs.solo || (matrix.trabajo == 'motores' && 'EngineTests' || 'PlayTests') }}
           SIMULADOR: ${{ inputs.simulador }}

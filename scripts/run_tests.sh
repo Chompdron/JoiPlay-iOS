@@ -11,6 +11,15 @@ cd "$(dirname "$0")/.."
 
 scripts/fetch_engines.sh --demo "$@"
 
+# Si el Mac va lento, aquí se ve por qué: qué programas ocupan el procesador en cada momento.
+mkdir -p dist
+while sleep 20; do
+    date +%H:%M:%S
+    sysctl -n vm.loadavg
+    ps -Aceo pcpu,comm -r | sed -n 2,7p
+done > dist/carga.txt 2>&1 &
+trap 'kill %1 2>/dev/null' EXIT
+
 # Los motores publicados son solo para iPhone. El simulador de un Mac con Apple Silicon ejecuta el
 # mismo código arm64: basta con declarar su plataforma y volver a firmarlos. build_ipa.sh los
 # descarga de nuevo, así que estas copias nunca acaban en el .ipa.
@@ -33,16 +42,22 @@ simulator="$(python3 scripts/pick_simulator.py "${SIMULADOR:-}")"
 xcrun simctl boot "$simulator" 2>/dev/null || true
 
 rm -rf dist/unitarias.xcresult dist/juego.xcresult dist/capturas dist/registros
-mkdir -p dist
 touch build/inicio 2>/dev/null || { mkdir -p build; touch build/inicio; }
 common=(-project JoiPlayiOS.xcodeproj -scheme JoiPlayiOS -destination "id=$simulator"
         -derivedDataPath build/tests -parallel-testing-enabled NO)
+# Una prueba atascada no puede gastar el tiempo de las demás.
+limits=(-test-timeouts-enabled YES -default-test-execution-time-allowance "${LIMITE:-420}"
+        -maximum-test-execution-time-allowance "${LIMITE:-420}")
+paso() { echo "== $* ($(date +%H:%M:%S), carga $(sysctl -n vm.loadavg))"; }
+paso "compilar"
 xcodebuild build-for-testing -quiet "${common[@]}"
 
 status=0
-xcodebuild test-without-building "${common[@]}" -only-testing:JoiPlayTests \
+paso "pruebas unitarias"
+xcodebuild test-without-building "${common[@]}" "${limits[@]}" -only-testing:JoiPlayTests \
     -resultBundlePath dist/unitarias.xcresult || status=1
 
+paso "preparar los juegos"
 xcrun simctl bootstatus "$simulator" -b >/dev/null
 xcrun simctl install "$simulator" build/tests/Build/Products/Debug-iphonesimulator/JoiPlay.app
 data="$(xcrun simctl get_app_container "$simulator" net.joiplay.ios data)"
@@ -55,9 +70,11 @@ if [[ -n "${SOLO:-}" ]]; then
     chosen=()
     for name in $SOLO; do chosen+=("-only-testing:JoiPlayUITests/$name"); done
 fi
-xcodebuild test-without-building "${common[@]}" "${chosen[@]}" \
+paso "pruebas con juegos"
+xcodebuild test-without-building "${common[@]}" "${limits[@]}" "${chosen[@]}" \
     -resultBundlePath dist/juego.xcresult || status=1
 
+paso "recoger los resultados"
 xcrun xcresulttool export attachments --path dist/juego.xcresult --output-path dist/capturas || true
 data="$(xcrun simctl get_app_container "$simulator" net.joiplay.ios data)"
 cp -R "$data/Library/Application Support/logs" dist/registros || true
