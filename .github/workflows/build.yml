@@ -35,7 +35,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: Vendor/.cache
-          key: motores-${{ hashFiles('engines.lock', 'scripts/fetch_engines.sh') }}-${{ inputs.engines }}
+          key: ${{ matrix.name }}-${{ hashFiles('engines.lock', 'scripts/fetch_engines.sh') }}-${{ inputs.engines }}
       - run: brew install xcodegen
       - run: ${{ matrix.script }} $ENGINES
         env:

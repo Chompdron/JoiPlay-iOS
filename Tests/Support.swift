@@ -16,11 +16,11 @@ class TemporaryFolderTestCase: XCTestCase {
 
     @discardableResult
     func write(_ path: String, _ text: String = "x") throws -> URL {
-        try write(path, Data(text.utf8))
+        try write(path, data: Data(text.utf8))
     }
 
     @discardableResult
-    func write(_ path: String, _ data: Data) throws -> URL {
+    func write(_ path: String, data: Data) throws -> URL {
         let url = folder.appendingPathComponent(path)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try data.write(to: url)

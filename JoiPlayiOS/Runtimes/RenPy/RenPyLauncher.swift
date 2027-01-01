@@ -75,7 +75,7 @@ final class RenPyLauncher {
         }
         status("Abriendo \(game.title)…")
 
-        let never: Never = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Never, Error>) in
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Never, Error>) in
             renplay_capture_window_scene()
             showSplash(for: launch)
             // Con un Timer y no con GCD: mientras el motor bloquea este hilo, SDL sigue atendiendo
@@ -87,7 +87,6 @@ final class RenPyLauncher {
             }
             RunLoop.main.add(timer, forMode: .common)
         }
-        switch never {}
     }
 
     // MARK: - Preparación
@@ -273,8 +272,7 @@ final class RenPyLauncher {
         let settings = launch.settings
         let safeMode = RenPyOption.safeMode.isOn(in: settings)
         let gamepad = VirtualGamepadView(settings: settings)
-        // Una novela visual se juega tocando la pantalla: el mando sale al pulsar su botón.
-        gamepad.isHidden = settings.gamepad["hideGamepad"]?.boolValue ?? true
+        gamepad.isHidden = !RenPyOption.gamepad.isOn(in: settings)
         let window = GameOverlayWindow(
             windowScene: scene,
             gameID: launch.game.id,

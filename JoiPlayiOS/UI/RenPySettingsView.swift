@@ -17,7 +17,7 @@ struct GameSettingsView: View {
             }
             Group {
                 if game.isRenPy { RenPySettingsSections(settings: $settings, game: game) }
-                GamepadSettingsSections(settings: $settings)
+                GamepadSettingsSections(settings: $settings, canHide: !game.isRenPy)
             }
             .disabled(!isCustom)
         }
@@ -93,12 +93,14 @@ private struct OptionToggle: View {
 
 struct GamepadSettingsSections: View {
     @Binding var settings: Settings
+    /// Ren'Py tiene su propio ajuste para mostrarlo.
+    var canHide = true
 
     private static let buttons = ["x", "y", "z", "a", "b", "c", "l", "r"]
 
     var body: some View {
-        Section {
-            Toggle("Ocultar al empezar", isOn: flag("hideGamepad", default: false))
+        Section("Mando en pantalla") {
+            if canHide { Toggle("Ocultar en los juegos web", isOn: flag("hideGamepad", default: false)) }
             Toggle("Permitir diagonales", isOn: flag("diagonalMovement", default: true))
             Toggle("Vibrar al pulsar", isOn: flag("hapticFeedback", default: false))
             slider("Opacidad", key: "btnOpacity", default: 50, range: 10...100)
@@ -112,10 +114,6 @@ struct GamepadSettingsSections: View {
                     }
                 }
             }
-        } header: {
-            Text("Mando en pantalla")
-        } footer: {
-            Text("En los juegos de Ren'Py empieza oculto: se muestra desde el panel del juego.")
         }
     }
 

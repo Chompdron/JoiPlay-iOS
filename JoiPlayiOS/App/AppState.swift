@@ -140,7 +140,7 @@ final class AppState: ObservableObject {
             update(game) { $0.playCount = ($0.playCount ?? 0) + 1 }
             let request = runtimes.makeLaunchRequest(game: game, settings: settings, saveSlot: saveSlot)
             let screen = try await runtime.start(request, status: status)
-            screen.onExit = { [weak self] in self?.openGame = nil }
+            screen.onExit = { [self] in openGame = nil }
             openGame = OpenGame(game: game, screen: screen)
         }
     }
@@ -161,8 +161,8 @@ final class AppState: ObservableObject {
                 return
             }
             text += "\n\n\(result.unreadable.joined(separator: ", ")) usa un formato propio del juego. Se puede desempaquetar con su motor; JoiPlay se cerrará al terminar."
-            message = Message(title: game.title, text: text, actionTitle: "Usar el motor") { [weak self] in
-                self?.runTool(deletingArchives ? .unpackAndDelete : .unpack, on: game)
+            message = Message(title: game.title, text: text, actionTitle: "Usar el motor") { [self] in
+                runTool(deletingArchives ? .unpackAndDelete : .unpack, on: game)
             }
         }
     }

@@ -55,6 +55,9 @@ struct RenPyOption: Identifiable, Hashable {
     static let transparentTextbox = RenPyOption(
         key: "renpy_transparent_textbox", defaultValue: false, title: "Cuadro de texto transparente",
         detail: "")
+    static let gamepad = RenPyOption(
+        key: "renpy_show_gamepad", defaultValue: false, title: "Mostrar el mando al empezar",
+        detail: "También se puede mostrar desde el panel del juego.")
     static let safeMode = RenPyOption(
         key: "renpy_safe_mode", defaultValue: false, title: "Modo seguro",
         detail: "Arranca sin trucos, parches ni gestos. Pruébalo si el juego falla.")
@@ -63,7 +66,7 @@ struct RenPyOption: Identifiable, Hashable {
         .cheats, .autosave, .smallVariant, .vsync, .lessMemory, .lessUpdates, .disableGL2, .recompile,
     ]
     static let iOS: [RenPyOption] = [
-        .network, .forceRollback, .forceSkip, .skipUnseen, .transparentTextbox, .safeMode,
+        .network, .forceRollback, .forceSkip, .skipUnseen, .transparentTextbox, .gamepad, .safeMode,
     ]
 }
 

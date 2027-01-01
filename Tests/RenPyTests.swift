@@ -103,7 +103,7 @@ final class RenPyTests: TemporaryFolderTestCase {
     private let archive = Data(base64Encoded: "UlBBLTMuMCAwMDAwMDAwMDAwMDAwMDJiIDEyMzRhYmNkCmhvbGFkYXRvc3ica2CqLWTQiOBjYGBIrSgpStTPyM9J1CupKClkjC1k8nq/2kTI6ySQSI6PTyrNzCnJzIuP50qqLEkt5ipk1gwqZGkvZE2M4AZqL04uyiwo0SsqqEwuZIstZPd6DdJ7AkhkABVxJJbqAQBz2yOQ")!
 
     func testUnpacksWithoutTheEngine() throws {
-        try write("game/archivo.rpa", archive)
+        try write("game/archivo.rpa", data: archive)
         try write("game/script.rpyc", "suelto")
         let result = RenPyArchives.unpack(game, deletingArchives: false) { _, _ in }
         XCTAssertEqual(result, RenPyArchives.Result(unpacked: 1, failed: 0, unreadable: []))
@@ -113,7 +113,7 @@ final class RenPyTests: TemporaryFolderTestCase {
     }
 
     func testDeletesArchivesOnlyWhenRead() throws {
-        try write("game/archivo.rpa", archive)
+        try write("game/archivo.rpa", data: archive)
         try write("game/raro.rpa", "FORMATO-PROPIO 123")
         try write("game/nota_rpa.txt")
         let result = RenPyArchives.unpack(game, deletingArchives: true) { _, _ in }
