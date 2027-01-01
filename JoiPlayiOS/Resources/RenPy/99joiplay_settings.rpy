@@ -4,6 +4,19 @@
 # modificado de JoiPlay después del código init del juego; aquí se hace lo mismo sin recompilarlo.
 # Tiene que funcionar con Python 2.7 (Ren'Py 7) y Python 3 (Ren'Py 8).
 
+# Algunos juegos añaden imágenes o fuentes a su propia carpeta renpy/common. El motor usa la suya,
+# así que esa queda como último sitio donde buscar archivos. Android los copia a "extras".
+init -1800 python hide:
+    import os as _jp_os
+
+    _jp_common = _jp_os.path.join(_jp_os.path.dirname(config.gamedir), "renpy", "common")
+    if _jp_os.path.isdir(_jp_common) and _jp_common not in config.searchpath:
+        config.searchpath.append(_jp_common)
+
+# Lo que hace z_joi_patch.rpy en Android: hay juegos que consultan quick_menu sin definirla.
+init -1 python:
+    quick_menu = True
+
 init 999 python hide:
     import os as _jp_os
 

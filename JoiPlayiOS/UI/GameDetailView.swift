@@ -7,6 +7,7 @@ struct GameDetailView: View {
     @State private var isRenaming = false
     @State private var isDeleting = false
     @State private var isUnpacking = false
+    @State private var isPatching = false
     @State private var title = ""
 
     private var game: Game? { appState.games.first { $0.id == gameID } }
@@ -79,6 +80,11 @@ struct GameDetailView: View {
 
     private func tools(_ game: Game) -> some View {
         Section {
+            Button("Añadir un parche, traducción o mod", systemImage: "puzzlepiece.extension") { isPatching = true }
+                .fileImporter(isPresented: $isPatching, allowedContentTypes: [.archive, .data, .folder],
+                              allowsMultipleSelection: true) { result in
+                    appState.report { appState.installPatches(try result.get(), into: game) }
+                }
             Button("Desempaquetar archivos .rpa", systemImage: "shippingbox") { isUnpacking = true }
                 .disabled(RenPyArchives.archives(in: game).isEmpty)
                 .confirmationDialog("Desempaquetar", isPresented: $isUnpacking, titleVisibility: .visible) {
@@ -93,7 +99,7 @@ struct GameDetailView: View {
         } header: {
             Text("Herramientas")
         } footer: {
-            Text("Para traducir o modificar el juego.")
+            Text("Los archivos del parche sustituyen a los del juego que se llamen igual. Desempaquetar y descompilar sirven para traducirlo o modificarlo.")
         }
     }
 }

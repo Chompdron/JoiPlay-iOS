@@ -65,6 +65,39 @@ final class ImporterTests: TemporaryFolderTestCase {
         XCTAssertTrue(exists("Carpeta/game/script.rpy"), "El original no se toca")
     }
 
+    func testPatchesAreMergedIntoTheGame() throws {
+        let game = try importZip(named: "Base.zip", [
+            "game/script.rpy": "original", "game/tl/en/a.rpy": "en", "game/images/fondo.png": "x",
+        ])
+        func install(_ name: String, _ files: [String: String]) throws -> Int {
+            let zip = folder.appendingPathComponent(name)
+            try ArchiveExtractor.createZip(fromFiles: files.map { ($0.key, Data($0.value.utf8)) }, to: zip)
+            return try GameImporter.installPatch(at: zip, into: game) { _, _ in }
+        }
+        func read(_ path: String) -> String? {
+            try? String(contentsOf: game.folderURL.appendingPathComponent(path), encoding: .utf8)
+        }
+        // Con la carpeta game/, dentro de otra o suelta.
+        XCTAssertEqual(try install("a.zip", ["Traduccion/game/tl/es/a.rpy": "es", "Traduccion/game/script.rpy": "nuevo"]), 2)
+        XCTAssertEqual(read("game/script.rpy"), "nuevo")
+        XCTAssertEqual(read("game/tl/es/a.rpy"), "es")
+        XCTAssertEqual(read("game/tl/en/a.rpy"), "en", "Lo que no toca el parche se conserva")
+        XCTAssertEqual(read("game/images/fondo.png"), "x")
+        XCTAssertEqual(try install("b.zip", ["game/b.rpy": "b"]), 1)
+        XCTAssertEqual(read("game/b.rpy"), "b")
+        XCTAssertEqual(try install("solo-tl.zip", ["game/tl/fr/a.rpy": "fr"]), 1)
+        XCTAssertEqual(read("game/tl/fr/a.rpy"), "fr")
+        XCTAssertEqual(try install("sin-game.zip", ["Parche/tl/it/a.rpy": "it"]), 1)
+        XCTAssertEqual(read("game/tl/it/a.rpy"), "it")
+        // Solo los archivos.
+        XCTAssertEqual(try install("c.zip", ["c.rpy": "c", "images/fondo.png": "y"]), 2)
+        XCTAssertEqual(read("game/c.rpy"), "c")
+        XCTAssertEqual(read("game/images/fondo.png"), "y")
+        let loose = try write("suelto.rpy", "s")
+        XCTAssertEqual(try GameImporter.installPatch(at: loose, into: game) { _, _ in }, 1)
+        XCTAssertEqual(read("game/suelto.rpy"), "s")
+    }
+
     func testRejectsEmptyAndUnknownFiles() throws {
         let file = try write("nota.txt")
         XCTAssertThrowsError(try GameImporter.importItem(at: file) { _, _ in })

@@ -21,6 +21,8 @@ final class AppState: ObservableObject {
     struct PasswordRequest: Identifiable {
         let id = UUID()
         var url: URL
+        /// Juego al que se añade el archivo; `nil` si es un juego nuevo.
+        var patching: Game?
         var wasWrong: Bool
     }
 
@@ -104,27 +106,39 @@ final class AppState: ObservableObject {
     // MARK: - Importar
 
     func importItems(_ urls: [URL]) {
-        Task { for url in urls { await importItem(url, password: nil) } }
+        Task { for url in urls { await importItem(url) } }
+    }
+
+    /// Añade parches, traducciones o mods a un juego.
+    func installPatches(_ urls: [URL], into game: Game) {
+        Task { for url in urls { await importItem(url, patching: game) } }
     }
 
     func retryImport(_ request: PasswordRequest, password: String) {
-        Task { await importItem(request.url, password: password) }
+        Task { await importItem(request.url, patching: request.patching, password: password) }
     }
 
-    private func importItem(_ url: URL, password: String?) async {
+    private func importItem(_ url: URL, patching game: Game? = nil, password: String? = nil) async {
         activity = Activity(title: "Importando \(url.lastPathComponent)", fraction: 0)
         defer { activity = nil }
         let progress = progressHandler()
         do {
-            add(try await Task.detached(priority: .userInitiated) {
-                try GameImporter.importItem(at: url, password: password, progress: progress)
-            }.value)
+            if let game {
+                let count = try await Task.detached(priority: .userInitiated) {
+                    try GameImporter.installPatch(at: url, into: game, password: password, progress: progress)
+                }.value
+                message = Message(title: game.title, text: "Archivos copiados de \(url.lastPathComponent): \(count).")
+            } else {
+                add(try await Task.detached(priority: .userInitiated) {
+                    try GameImporter.importItem(at: url, password: password, progress: progress)
+                }.value)
+            }
             // Lo que otra app envía a JoiPlay llega como copia: ya no hace falta.
             if url.path.contains("/Documents/Inbox/") { try? FileManager.default.removeItem(at: url) }
         } catch ArchiveError.encryptedArchive {
-            passwordRequest = PasswordRequest(url: url, wasWrong: false)
+            passwordRequest = PasswordRequest(url: url, patching: game, wasWrong: false)
         } catch ArchiveError.wrongArchivePassword {
-            passwordRequest = PasswordRequest(url: url, wasWrong: password != nil)
+            passwordRequest = PasswordRequest(url: url, patching: game, wasWrong: password != nil)
         } catch {
             message = Message(title: "No se ha podido importar", text: Self.describe(error))
         }
@@ -160,7 +174,8 @@ final class AppState: ObservableObject {
                 message = Message(title: game.title, text: text)
                 return
             }
-            text += "\n\n\(result.unreadable.joined(separator: ", ")) usa un formato propio del juego. Se puede desempaquetar con su motor; JoiPlay se cerrará al terminar."
+            text += " No se han podido leer: \(result.unreadable.joined(separator: ", "))."
+                + "\n\nEl motor del juego quizá sí pueda. JoiPlay se cerrará al terminar."
             message = Message(title: game.title, text: text, actionTitle: "Usar el motor") { [self] in
                 runTool(deletingArchives ? .unpackAndDelete : .unpack, on: game)
             }

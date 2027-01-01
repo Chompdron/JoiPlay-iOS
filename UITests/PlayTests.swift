@@ -83,15 +83,15 @@ final class PlayTests: XCTestCase {
         let file = try appData()
             .appendingPathComponent("Library/Application Support/logs/demo-\(version)/renplay_session.log")
         let deadline = Date(timeIntervalSinceNow: timeout)
-        var phrases = 0
-        while Date() < deadline {
-            let log = (try? Data(contentsOf: file)).map { String(decoding: $0, as: UTF8.self) } ?? ""
-            phrases = log.components(separatedBy: "PRUEBA frase").count - 1
-            if phrases >= count { return }
+        var log = ""
+        // No tiene sentido esperar más si la app se ha cerrado o el juego ha dado un error.
+        while Date() < deadline, app.state != .notRunning, !log.contains("Traceback (most recent call last)") {
+            log = (try? Data(contentsOf: file)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+            if log.components(separatedBy: "PRUEBA frase").count > count { return }
             usleep(300_000)
         }
         capture("\(version)-fallo")
-        throw Failure("el juego va por la frase \(phrases) y se esperaba la \(count)")
+        throw Failure("no ha llegado a la frase \(count); app \(app.state.rawValue). Registro:\n\(log.suffix(1500))")
     }
 
     /// Guarda una captura y devuelve cuántos colores distintos tiene en miniatura.
