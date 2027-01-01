@@ -1,5 +1,5 @@
-import Foundation
 import RenPlayCore
+import UIKit
 
 @MainActor
 final class AppState: ObservableObject {
@@ -38,7 +38,10 @@ final class AppState: ObservableObject {
     @Published var settings: Settings {
         didSet { if settings != oldValue { report { try SettingsStore.save(settings) } } }
     }
-    @Published private(set) var activity: Activity?
+    @Published private(set) var activity: Activity? {
+        // Con la pantalla bloqueada iOS pausa la app, y un juego grande tarda minutos en importarse.
+        didSet { UIApplication.shared.isIdleTimerDisabled = activity != nil }
+    }
     @Published var message: Message?
     @Published var passwordRequest: PasswordRequest?
     @Published var openGame: OpenGame?
