@@ -6,7 +6,12 @@ on:
     paths-ignore: ['**.md']
   workflow_dispatch:
     inputs:
-      engines:
+      trabajo:
+        description: 'Qué ejecutar'
+        type: choice
+        options: [todo, ipa, pruebas]
+        default: todo
+      motores:
         description: 'Versiones de Ren''Py separadas por espacios, o "all". Vacío: las habituales.'
         default: ''
 
@@ -19,30 +24,26 @@ concurrency:
 
 jobs:
   build:
-    name: ${{ matrix.name }}
+    name: ${{ matrix.trabajo }}
     # macOS 27 con Xcode 27 y los simuladores de iOS 27.
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 25
     strategy:
       matrix:
-        include:
-          - name: ipa
-            script: scripts/build_ipa.sh
-          - name: pruebas
-            script: scripts/run_tests.sh
+        trabajo: ${{ fromJSON(inputs.trabajo == 'ipa' && '["ipa"]' || inputs.trabajo == 'pruebas' && '["pruebas"]' || '["ipa", "pruebas"]') }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/cache@v6
         with:
           path: Vendor/.cache
-          key: ${{ matrix.name }}-${{ hashFiles('engines.lock', 'scripts/fetch_engines.sh') }}-${{ inputs.engines }}
+          key: ${{ matrix.trabajo }}-${{ hashFiles('engines.lock', 'scripts/fetch_engines.sh') }}-${{ inputs.motores }}
       - run: brew install xcodegen
-      - run: ${{ matrix.script }} $ENGINES
+      - run: scripts/${{ matrix.trabajo == 'ipa' && 'build_ipa' || 'run_tests' }}.sh $MOTORES
         env:
-          ENGINES: ${{ inputs.engines }}
+          MOTORES: ${{ inputs.motores }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: JoiPlay-${{ matrix.name }}
+          name: JoiPlay-${{ matrix.trabajo }}
           path: dist
           if-no-files-found: ignore

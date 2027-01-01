@@ -1,3 +1,5 @@
+import AppIntents
+import PhotosUI
 import SwiftUI
 
 struct GameDetailView: View {
@@ -9,6 +11,7 @@ struct GameDetailView: View {
     @State private var isUnpacking = false
     @State private var isPatching = false
     @State private var title = ""
+    @State private var cover: PhotosPickerItem?
 
     private var game: Game? { appState.games.first { $0.id == gameID } }
 
@@ -54,15 +57,31 @@ struct GameDetailView: View {
                 LabeledContent("Carpeta", value: "JoiPlay/games/\(game.folderURL.lastPathComponent)")
             }
             Section {
+                ShortcutsLink()
+            } footer: {
+                Text("En la app Atajos, usa la acción «Jugar» con este juego y añádela a la pantalla de inicio.")
+            }
+            Section {
                 Button("Cambiar el nombre", systemImage: "pencil") {
                     title = game.title
                     isRenaming = true
+                }
+                PhotosPicker(selection: $cover, matching: .images) {
+                    Label("Cambiar la portada", systemImage: "photo")
                 }
                 Button("Eliminar el juego", systemImage: "trash", role: .destructive) { isDeleting = true }
             }
         }
         .navigationTitle(game.title)
         .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: cover) {
+            guard let item = cover else { return }
+            cover = nil
+            Task {
+                guard let image = try? await item.loadTransferable(type: Data.self) else { return }
+                appState.setCover(image, for: game)
+            }
+        }
         .alert("Cambiar el nombre", isPresented: $isRenaming) {
             TextField("Nombre", text: $title)
             Button("Guardar") { appState.rename(game, to: title) }

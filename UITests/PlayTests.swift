@@ -9,7 +9,7 @@ final class PlayTests: XCTestCase {
     private let screen = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
     func testScreens() throws {
-        app.launch()
+        openApp()
         let card = app.buttons["Ajustes de Demo \(try versions()[0])"]
         XCTAssertTrue(card.waitForExistence(timeout: 20))
         capture("1-juegos")
@@ -38,8 +38,15 @@ final class PlayTests: XCTestCase {
         }
     }
 
-    private func play(_ version: String) throws {
+    /// Cada prueba cierra la app con un juego abierto, y en el siguiente arranque JoiPlay avisa de ello.
+    private func openApp() {
         app.launch()
+        let notice = app.alerts.buttons["Aceptar"]
+        if notice.waitForExistence(timeout: 2) { notice.tap() }
+    }
+
+    private func play(_ version: String) throws {
+        openApp()
         let card = app.buttons["Jugar a Demo \(version)"]
         guard card.waitForExistence(timeout: 20) else { throw Failure("no está en la biblioteca") }
         card.tap()

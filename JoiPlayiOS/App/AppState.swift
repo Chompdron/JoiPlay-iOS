@@ -3,6 +3,8 @@ import RenPlayCore
 
 @MainActor
 final class AppState: ObservableObject {
+    static let shared = AppState()
+
     /// Tarea en curso: tapa la interfaz mientras dura.
     struct Activity {
         var title: String
@@ -44,7 +46,7 @@ final class AppState: ObservableObject {
     let renpy = RenPyRuntime()
     private let runtimes = RuntimeManager.shared
 
-    init() {
+    private init() {
         settings = Settings.defaults()
         if runtimes.providers.isEmpty {
             runtimes.register(renpy)
@@ -54,7 +56,14 @@ final class AppState: ObservableObject {
         report { settings = try SettingsStore.load() }
         report { games = try GameMapStore.load() }
         addNewFolders()
-        if let result = RenPyTool.takeLastResult() { message = Message(title: "Ren'Py", text: result) }
+        let crashed = RunningGame.takeCrashed()
+        if let result = RenPyTool.takeLastResult() {
+            message = Message(title: "Ren'Py", text: result)
+        } else if let crashed {
+            message = Message(
+                title: "«\(crashed)» se cerró de golpe",
+                text: "Si se repite, activa «Usar menos memoria» o el «Modo seguro» en los ajustes del juego, o mira sus registros.")
+        }
     }
 
     // MARK: - Biblioteca
@@ -71,6 +80,19 @@ final class AppState: ObservableObject {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { return }
         update(game) { $0.title = title }
+    }
+
+    func setCover(_ image: Data, for game: Game) {
+        report {
+            // Con un nombre nuevo cada vez, la biblioteca nota el cambio.
+            let prefix = "joiplay-cover-"
+            let name = prefix + UUID().uuidString
+            try image.write(to: game.folderURL.appendingPathComponent(name), options: .atomic)
+            if let old = game.icon, old.hasPrefix(prefix) {
+                try? FileManager.default.removeItem(at: game.folderURL.appendingPathComponent(old))
+            }
+            update(game) { $0.icon = name }
+        }
     }
 
     /// Borra el juego, pero deja una copia de las partidas por si se vuelve a añadir.
@@ -145,6 +167,16 @@ final class AppState: ObservableObject {
     }
 
     // MARK: - Jugar y herramientas
+
+    /// Abre un juego desde un atajo. Si ya hay uno en marcha, se queda en él.
+    func launch(id: String) {
+        guard openGame == nil else { return }
+        if let game = games.first(where: { $0.id == id }) {
+            launch(game)
+        } else {
+            message = Message(title: "Atajo", text: "Ese juego ya no está en la biblioteca.")
+        }
+    }
 
     func launch(_ game: Game, saveSlot: String? = nil) {
         run("Abriendo \(game.title)") { [self] status in

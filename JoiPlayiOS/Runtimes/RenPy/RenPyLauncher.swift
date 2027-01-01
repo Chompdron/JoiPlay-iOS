@@ -180,6 +180,7 @@ final class RenPyLauncher {
         if hud.screenshotMode != 1 {
             try? FileManager.default.createDirectory(at: screenshots, withIntermediateDirectories: true)
         }
+        if launch.tool == nil { RunningGame.begin(game.title) }
         var message = [CChar](repeating: 0, count: 1024)
         let code = renplay_launch_engine(
             framework.path,
@@ -208,6 +209,7 @@ final class RenPyLauncher {
             &message,
             message.count
         )
+        RunningGame.end()
         if code == 0 {
             // Python y SDL no se pueden volver a iniciar en el mismo proceso.
             fflush(nil)

@@ -21,6 +21,7 @@ Además, en iOS:
 
 - Panel dentro del juego: teclado, mando en pantalla, ratón, variables, galería, menú de trucos, consola, registros y gestos.
 - Partidas: abrir el juego en una partida, importar, exportar y copias automáticas.
+- Accesos directos a un juego con la app Atajos.
 - Importar ZIP, 7z, RAR, APK, JGP y carpetas, también con contraseña.
 - Añadir parches, traducciones o mods encima de un juego sin perder el resto de sus archivos.
 
