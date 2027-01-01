@@ -142,13 +142,8 @@ final class PlayTests: XCTestCase {
     }
 
     private func typeAndWatch(_ version: String) throws {
-        let script = try gameFolder(version).appendingPathComponent("game/zz_nombre.rpy")
-        defer { for end in ["", "c"] { try? FileManager.default.removeItem(atPath: script.path + end) } }
-        try """
+        try addScript(startingAt: "prueba_nombre", to: version, """
         image pelicula = Movie(play="prueba.webm", size=(1280, 720))
-
-        init python:
-            config.label_overrides["start"] = "prueba_nombre"
 
         label prueba_nombre:
             $ nombre = renpy.input("¿Cómo te llamas?", length=20)
@@ -156,8 +151,7 @@ final class PlayTests: XCTestCase {
             scene pelicula
             "Hola, [nombre]."
             return
-
-        """.write(to: script, atomically: true, encoding: .utf8)
+        """)
         try setOrientation("portrait", of: version)
         try openGame(version)
         for letter in ["a", "n", "a"] { try tapInGame(app.keys[letter], "tecla \(letter)", timeout: 90) }
@@ -170,6 +164,52 @@ final class PlayTests: XCTestCase {
         let second = capture("\(version)-8-video")
         XCTAssertGreaterThan(first.bars, 5, "Ren'Py \(version): no se ven las barras de colores del vídeo")
         XCTAssertTrue(first.pixels != second.pixels, "Ren'Py \(version): el vídeo está parado")
+    }
+
+    /// Abrir un enlace deja el juego en segundo plano: al volver tiene que seguir donde estaba.
+    func testLinksOpenAndTheGameComesBack() throws {
+        for version in try versions() {
+            XCTContext.runActivity(named: "Enlace con Ren'Py \(version)") { _ in
+                do { try openLinkAndComeBack(version) } catch { XCTFail("Ren'Py \(version): \(error)") }
+            }
+            app.terminate()
+        }
+    }
+
+    private func openLinkAndComeBack(_ version: String) throws {
+        try addScript(startingAt: "prueba_enlace", to: version, """
+        label prueba_enlace:
+            scene bg lecturehall
+            "Antes del enlace."
+            $ renpy.open_url("https://example.com/")
+            "Después del enlace."
+            "Y sigue."
+            return
+        """)
+        try start(version)
+        screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 20), "Ren'Py \(version): no se abre el enlace")
+        sleep(2)
+        capture("\(version)-9-enlace")
+        app.activate()
+        sleep(3)
+        check(capture("\(version)-10-de-vuelta"), version)
+        screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        try waitForPhrases(3, of: version, timeout: 20)
+    }
+
+    /// Hace que el juego empiece en otra etiqueta hasta que acabe la prueba.
+    private func addScript(startingAt label: String, to version: String, _ text: String) throws {
+        let script = try gameFolder(version).appendingPathComponent("game/zz_\(label).rpy")
+        addTeardownBlock { for end in ["", "c"] { try? FileManager.default.removeItem(atPath: script.path + end) } }
+        try """
+        init python:
+            config.label_overrides["start"] = "\(label)"
+
+        \(text)
+
+        """.write(to: script, atomically: true, encoding: .utf8)
     }
 
     /// Borra un script que el motor ya ha compilado y comprueba que la herramienta lo recupera.

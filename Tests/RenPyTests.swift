@@ -31,6 +31,15 @@ final class RenPyTests: TemporaryFolderTestCase {
         }
     }
 
+    func testGamesOnlyOpenWebLinks() {
+        XCTAssertEqual(GameLink.url(from: " https://www.patreon.com/juego ")?.absoluteString, "https://www.patreon.com/juego")
+        XCTAssertEqual(GameLink.url(from: "discord.gg/abc")?.absoluteString, "https://discord.gg/abc")
+        XCTAssertNotNil(GameLink.url(from: "mailto:autor@example.com"))
+        for text in ["", "file:///var/mobile/x.txt", "tel:112", "joiplay://juego"] {
+            XCTAssertNil(GameLink.url(from: text), text)
+        }
+    }
+
     // MARK: Ajustes
 
     func testDefaultOptionsMatchAndroid() {

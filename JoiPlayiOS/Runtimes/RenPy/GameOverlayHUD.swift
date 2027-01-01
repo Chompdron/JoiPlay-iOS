@@ -96,6 +96,16 @@ private enum HudModalKind {
     case logs
 }
 
+enum GameLink {
+    /// Páginas y correos. Un juego no puede abrir otras apps ni archivos del móvil.
+    static func url(from text: String) -> URL? {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, let url = URL(string: text.contains(":") ? text : "https://" + text),
+              ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "") else { return nil }
+        return url
+    }
+}
+
 private final class GameOverlayViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, UITextFieldDelegate {
     private let gameID: String
     private let gameName: String
@@ -1726,6 +1736,8 @@ private final class GameOverlayViewController: UIViewController, UITableViewData
             } else {
                 AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
             }
+        } else if op == "open_url" {
+            if let url = GameLink.url(from: dict["url"] as? String ?? "") { UIApplication.shared.open(url) }
         }
     }
 

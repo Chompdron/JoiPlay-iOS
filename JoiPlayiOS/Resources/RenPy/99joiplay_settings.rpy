@@ -42,20 +42,42 @@ init 999 python hide:
         config.keymap["joiplay_developer"] = ["K_HOME"]
         config.underlay.append(renpy.Keymap(joiplay_developer=_jp_developer_menu))
 
-    # El motor solo sabe hacer vibrar los Android. Aquí se lo pide al panel del juego.
+    # En iOS el motor no sabe hacer vibrar el móvil ni abrir enlaces. Se lo pide al panel del juego.
     try:
         import ctypes as _jp_ctypes
+        import json as _jp_json
 
         _jp_post = _jp_ctypes.CDLL(None).renplay_bridge_post_rpc_reply
         _jp_post.argtypes = [_jp_ctypes.c_char_p]
         _jp_post.restype = None
 
+        def _jp_ask(**request):
+            _jp_post(_jp_json.dumps(request).encode("utf-8"))
+
         def _jp_vibrate(duration):
-            _jp_post(('{"op": "vibrate", "duration": %f}' % duration).encode("ascii"))
+            _jp_ask(op="vibrate", duration=float(duration))
 
         renpy.vibrate = _jp_vibrate
-    except Exception:
-        pass
+
+        # renpy.open_url y muchos juegos usan este módulo de Python.
+        try:
+            import webbrowser as _jp_webbrowser
+        except ImportError:
+            import sys as _jp_sys
+
+            # En Ren'Py 7 str es unicode y los módulos necesitan el str de Python 2.
+            _jp_webbrowser = type(_jp_sys)(type(_jp_sys.__name__)("webbrowser"))
+            _jp_sys.modules["webbrowser"] = _jp_webbrowser
+
+        def _jp_open_url(url, *args, **kwargs):
+            _jp_ask(op="open_url", url=url)
+            return True
+
+        for _jp_name in ("open", "open_new", "open_new_tab"):
+            setattr(_jp_webbrowser, _jp_name, _jp_open_url)
+        _jp_webbrowser.get = lambda using=None: _jp_webbrowser
+    except Exception as e:
+        print("JoiPlay: sin vibración o enlaces: %r" % (e,))
 
     print("JoiPlay: autosave_on_choice=%r gl2=%r" % (config.autosave_on_choice, getattr(config, "gl2", None)))
 
