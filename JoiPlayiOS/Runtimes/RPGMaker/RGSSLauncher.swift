@@ -141,7 +141,7 @@ final class RGSSLauncher {
     }
 
     private func menuItems() -> [UIMenuElement] {
-        let keyboard = UIAction(title: "Teclado", image: UIImage(systemName: "keyboard")) { [weak self] _ in
+        let keyboard = KeyboardInputView.menuItem { [weak self] in
             guard let overlay = self?.overlay else { return }
             overlay.setKeyboard(visible: !overlay.isKeyboardVisible)
         }

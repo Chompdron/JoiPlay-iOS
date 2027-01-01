@@ -179,7 +179,7 @@ final class PlayTests: GameTestCase {
         """)
         try setOrientation("any", of: version)
         try openGame(version)
-        for letter in ["a", "n", "a"] { try tapInGame(app.keys[letter], "tecla \(letter)", timeout: 90) }
+        try typeInGame("ana")
         capture("\(version)-6-teclado")
         try tapInGame("Enter")
         try waitForLog(of: version, timeout: 15, "el nombre no ha llegado al juego") { $0.contains("PRUEBA nombre ana\n") }

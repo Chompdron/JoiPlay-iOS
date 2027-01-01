@@ -32,6 +32,14 @@ class GameTestCase: XCTestCase {
         sleep(1)
     }
 
+    /// Escribe con el teclado del sistema, que tiene que haber salido ya.
+    func typeInGame(_ text: String) throws {
+        for letter in text.map(String.init) {
+            let key = app.keys.matching(NSPredicate(format: "label ==[c] %@", letter)).firstMatch
+            try tapInGame(key, "tecla \(letter)", timeout: 90)
+        }
+    }
+
     /// Toca el centro, para que el juego avance.
     func tapScreen() {
         screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
@@ -64,10 +72,11 @@ class GameTestCase: XCTestCase {
                     until isReady: (String) -> Bool) throws -> String {
         let deadline = Date(timeIntervalSinceNow: timeout)
         var log = ""
-        // No tiene sentido esperar más si la app se ha cerrado o el juego ha dado un error.
-        while Date() < deadline, app.state != .notRunning, !log.contains("an uncaught exception occurred") {
+        while true {
             log = (try? Data(contentsOf: file)).map { String(decoding: $0, as: UTF8.self) } ?? ""
             if isReady(log) { return log }
+            // No tiene sentido esperar más si la app se ha cerrado o el juego ha dado un error.
+            guard Date() < deadline, app.state != .notRunning, !log.contains("an uncaught exception occurred") else { break }
             usleep(300_000)
         }
         capture("\(name)-fallo")

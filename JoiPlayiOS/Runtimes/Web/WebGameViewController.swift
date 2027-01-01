@@ -23,6 +23,7 @@ final class WebGameViewController: UIViewController, GameScreen, WKUIDelegate, W
     private let request: RuntimeLaunchRequest
     private let page: WebGamePage
     private let handler: GameSchemeHandler
+    private let keyboard = KeyboardInputView()
     private let inactivity: InactivityMonitor
     private var inactivityTimer: Timer?
 
@@ -127,16 +128,41 @@ final class WebGameViewController: UIViewController, GameScreen, WKUIDelegate, W
     private func addControls() {
         let controls = GameControlsView(game: request.game, settings: request.settings, onKey: { [weak self] code, down in
             self?.sendKey(code: code, down: down)
+        }, actions: { [keyboard] in
+            [KeyboardInputView.menuItem { _ = keyboard.isFirstResponder ? keyboard.resignFirstResponder() : keyboard.becomeFirstResponder() }]
         }, onExit: { [weak self] in self?.onExit?() })
         controls.onTouch = { [inactivity] in inactivity.touch() }
         controls.frame = view.bounds
         controls.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(controls)
+        keyboard.onText = { [weak self] in self?.type($0) }
+        keyboard.onDelete = { [weak self] in self?.tap(key: "Backspace", code: AndroidKey.backspace) }
+        view.addSubview(keyboard)
+    }
+
+    func sendKey(code: Int, down: Bool) {
+        if let key = AndroidKey(code: code) { send(key: key.jsKey, code: key.jsCode, keyCode: key.jsKeyCode, down: down) }
+    }
+
+    /// Para los juegos que leen el teclado sin tener un campo de texto, como los de Flash.
+    private func type(_ text: String) {
+        for character in text {
+            if character == "\n" { tap(key: "Enter", code: AndroidKey.enter) }
+            else { tap(key: String(character), code: AndroidKey.code(for: character)) }
+        }
+    }
+
+    /// Pulsa y suelta una tecla. Muchos juegos miran el teclado una vez por fotograma.
+    private func tap(key: String, code: Int?) {
+        let known = code.flatMap { AndroidKey(code: $0) }
+        send(key: key, code: known?.jsCode ?? "", keyCode: known?.jsKeyCode ?? 0, down: true)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
+            self?.send(key: key, code: known?.jsCode ?? "", keyCode: known?.jsKeyCode ?? 0, down: false)
+        }
     }
 
     /// Los juegos escuchan en `document`: el evento sale del elemento activo para que suba hasta él.
-    func sendKey(code: Int, down: Bool) {
-        guard let key = AndroidKey(code: code) else { return }
+    private func send(key: String, code: String, keyCode: Int, down: Bool) {
         let script = """
         (function() {
           var e = new KeyboardEvent(type, {key: key, code: code, bubbles: true, cancelable: true});
@@ -146,7 +172,7 @@ final class WebGameViewController: UIViewController, GameScreen, WKUIDelegate, W
         })();
         """
         webView.callAsyncJavaScript(script, arguments: [
-            "type": down ? "keydown" : "keyup", "key": key.jsKey, "code": key.jsCode, "keyCode": key.jsKeyCode,
+            "type": down ? "keydown" : "keyup", "key": key, "code": code, "keyCode": keyCode,
         ], in: nil, in: .page, completionHandler: nil)
     }
 }

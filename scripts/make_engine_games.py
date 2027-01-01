@@ -1,13 +1,14 @@
 """Juegos mínimos para probar los motores de RPG Maker, Godot, Flash y Live2D en el simulador.
 
-Todos empiezan en verde y se ponen en azul al pulsar una tecla. Lo usa make_demo_games.py.
+Empiezan en verde, se ponen en azul al pulsar una tecla y después piden que se escriba algo. Lo usa
+make_demo_games.py.
 """
 import json
 import struct
 import zlib
 from pathlib import Path
 
-GREEN, BLUE = (0, 255, 0), (0, 0, 255)
+GREEN, BLUE, RED = (0, 255, 0), (0, 0, 255), (255, 0, 0)
 
 
 def write(path, data):
@@ -84,23 +85,28 @@ DXT1_GREEN = struct.pack("<HHI", 0x07E0, 0x07E0, 0) * 256  # 64 x 64
 
 GODOT_SCRIPT = """extends TextureRect
 
-var veces = 0
+var campo
 
 func _ready():
 \tprint("PRUEBA listo ", Engine.get_version_info()["string"])
 %s
 
 func _input(event):
-\tif event is InputEventKey and event.pressed:
-\t\tveces += 1
-\t\tprint("PRUEBA tecla ", veces)
-\t\tif veces == 2:
-\t\t\tget_tree().quit()
+\tif campo == null and event is InputEventKey and event.pressed:
+\t\tprint("PRUEBA tecla")
 \t\tvar azul = ColorRect.new()
 \t\tazul.color = Color(0, 0, 1)
 \t\tazul.anchor_right = 1
 \t\tazul.anchor_bottom = 1
 \t\tadd_child(azul)
+\t\tcampo = LineEdit.new()
+\t\tadd_child(campo)
+\t\tcampo.%s
+\t\tcampo.call_deferred("%s")
+
+func _escrito(texto):
+\tprint("PRUEBA nombre ", texto)
+\tget_tree().quit()
 """
 
 GODOT3 = {
@@ -135,10 +141,10 @@ texture = ExtResource( 1 )
 expand = true
 script = ExtResource( 2 )
 """,
-    "main.gd": GODOT_SCRIPT % """\tvar partida = File.new()
+    "main.gd": GODOT_SCRIPT % ("""\tvar partida = File.new()
 \tpartida.open("user://partida.txt", File.WRITE)
 \tpartida.store_string("guardado")
-\tpartida.close()""",
+\tpartida.close()""", 'connect("text_entered", self, "_escrito")', "grab_focus"),
     "textura.png.import": """[remap]
 
 importer="texture"
@@ -182,9 +188,9 @@ texture = ExtResource("1")
 expand_mode = 1
 script = ExtResource("2")
 """,
-    "main.gd": GODOT_SCRIPT % """\tvar partida = FileAccess.open("user://partida.txt", FileAccess.WRITE)
+    "main.gd": GODOT_SCRIPT % ("""\tvar partida = FileAccess.open("user://partida.txt", FileAccess.WRITE)
 \tpartida.store_string("guardado")
-\tpartida.close()""",
+\tpartida.close()""", "text_submitted.connect(_escrito)", "edit"),
     "textura.png.import": """[remap]
 
 importer="texture"
@@ -254,18 +260,30 @@ def swf(width=6400, height=9600):
         data = b"".join(b"\0" + v.encode() + b"\0" if isinstance(v, str) else b"\7" + struct.pack("<i", v) for v in values)
         return b"\x96" + struct.pack("<H", len(data)) + data
 
-    go = lambda frame: b"\x81" + struct.pack("<HH", 2, frame)
+    def go(frame):
+        return b"\x81" + struct.pack("<HH", 2, frame)
+
+    def frame(shape, *actions):
+        """Cambia el rectángulo que se ve, si se pide otro, y ejecuta las acciones."""
+        place = swf_tag(5, struct.pack("<HH", shape - 1, 1)) if shape and shape > 1 else b""
+        place += swf_tag(4, struct.pack("<HH", shape, 1) + b"\0") if shape else b""
+        return place + swf_tag(12, b"".join(actions) + b"\0") + swf_tag(1)
+
+    def wait_for(key, target):
+        """if (Key.isDown(key)) gotoAndPlay(target)"""
+        jump = go(target) + play
+        down = push(key, 1, "Key") + b"\x1c" + push("isDown") + b"\x52"
+        return down + b"\x12\x9d" + struct.pack("<Hh", 2, len(jump)) + jump
+
     play, stop = b"\x06", b"\x07"
-    jump = go(2) + stop
-    # if (Key.isDown(Key.ENTER)) gotoAndStop(3)
-    check = push(13, 1, "Key") + b"\x1c" + push("isDown") + b"\x52" + b"\x12" + b"\x9d" + struct.pack("<Hh", 2, len(jump)) + jump
-    place = lambda shape: swf_tag(4, struct.pack("<HH", shape, 1) + b"\0")
-    show = swf_tag(1)
-    body = swf_rect(width, height) + struct.pack("<HH", 30 << 8, 3)
-    body += swf_tag(9, bytes(GREEN)) + swf_rectangle(1, GREEN, width, height) + swf_rectangle(2, BLUE, width, height)
-    body += place(1) + swf_tag(12, check + b"\0") + show
-    body += swf_tag(12, go(0) + play + b"\0") + show
-    body += swf_tag(5, struct.pack("<HH", 1, 1)) + place(2) + show + swf_tag(0)
+    frames = [
+        frame(1, wait_for(13, 2)), frame(None, go(0), play),  # verde hasta que se pulsa Intro
+        frame(2, wait_for(65, 4)), frame(None, go(2), play),  # azul hasta que se escribe una A
+        frame(3, stop),  # rojo
+    ]
+    body = swf_rect(width, height) + struct.pack("<HH", 30 << 8, len(frames)) + swf_tag(9, bytes(GREEN))
+    body += b"".join(swf_rectangle(number, color, width, height) for number, color in enumerate([GREEN, BLUE, RED], 1))
+    body += b"".join(frames) + swf_tag(0)
     return b"FWS\x08" + struct.pack("<I", 8 + len(body)) + body
 
 

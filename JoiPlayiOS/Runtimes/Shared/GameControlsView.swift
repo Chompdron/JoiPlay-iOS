@@ -82,4 +82,9 @@ final class KeyboardInputView: UIView, UIKeyInput {
 
     func insertText(_ text: String) { onText?(text) }
     func deleteBackward() { onDelete?() }
+
+    /// Opción del menú que lo enseña o lo esconde.
+    static func menuItem(_ toggle: @escaping () -> Void) -> UIAction {
+        UIAction(title: "Teclado", image: UIImage(systemName: "keyboard")) { _ in toggle() }
+    }
 }

@@ -1,7 +1,7 @@
 import XCTest
 
-/// Un juego mínimo con cada motor que no es Ren'Py (`scripts/make_engine_games.py`): empieza en verde y
-/// se pone en azul con un botón del mando.
+/// Un juego mínimo con cada motor que no es Ren'Py (`scripts/make_engine_games.py`): empieza en verde,
+/// se pone en azul con un botón del mando y después pide que se escriba algo.
 final class EngineTests: GameTestCase {
     /// Los tres intérpretes de Ruby. Los dos primeros juegos son como los hace RPG Maker, y el tercero,
     /// como los adaptados a mkxp.
@@ -14,8 +14,8 @@ final class EngineTests: GameTestCase {
                 try turnBlue(id, log: log)
 
                 // El juego pide un nombre: el teclado sale solo.
-                for letter in ["a", "n", "a"] { try tapInGame(app.keys[letter], "tecla \(letter)") }
-                try waitForLog(log, name: id, timeout: 15, "el nombre no ha llegado al juego") { $0.contains("PRUEBA nombre ana") }
+                try typeInGame("ana")
+                try waitForName(id, log: log)
 
                 XCUIDevice.shared.orientation = .landscapeLeft
                 sleep(3)
@@ -52,11 +52,16 @@ final class EngineTests: GameTestCase {
                 try turnBlue(id, log: log)
                 let saved = try appData().appendingPathComponent("Documents/JoiPlay/games/\(id)/saves/partida.txt")
                 XCTAssertEqual(try? String(contentsOf: saved, encoding: .utf8), "guardado", "\(id): no guarda en su carpeta")
+
+                try typeInGame("ana")
+                capture("\(id)-3-teclado")
                 if id == "godot-48" {
                     try quitFromMenu(id)
                 } else {
-                    // Con la segunda tecla, el juego se cierra él mismo.
-                    try press("Botón L")
+                    // Al aceptar el nombre, el juego se cierra él mismo.
+                    let accept = app.keyboards.buttons.matching(NSPredicate(format: "identifier ==[c] 'return' OR label ==[c] 'return'"))
+                    try tapInGame(accept.firstMatch, "Intro")
+                    try waitForName(id, log: log)
                     try checkQuit(id)
                 }
             }
@@ -70,6 +75,10 @@ final class EngineTests: GameTestCase {
             try waitForColor(id, "1-verde") { $0.share(green: true) }
             try press("Botón L")
             try waitForColor(id, "2-azul") { $0.share(blue: true) }
+            try tapInGame("Menú del juego")
+            try tapInGame("Teclado")
+            try typeInGame("a")
+            try waitForColor(id, "3-rojo") { $0.share(red: true) }
             // Ruffle funciona en una página web: al salir se vuelve a la biblioteca.
             try tapInGame("Menú del juego")
             try tapInGame("Salir del juego")
@@ -126,6 +135,10 @@ final class EngineTests: GameTestCase {
         try press("Botón L")
         try waitForLog(log, name: id, timeout: 15, "el mando no llega al juego") { $0.contains("PRUEBA tecla") }
         try waitForColor(id, "2-azul") { $0.share(blue: true) }
+    }
+
+    private func waitForName(_ id: String, log: URL) throws {
+        try waitForLog(log, name: id, timeout: 15, "el nombre no ha llegado al juego") { $0.lowercased().contains("prueba nombre ana") }
     }
 
     /// El juego mira el teclado una vez por fotograma: hay que mantener el botón un momento.
