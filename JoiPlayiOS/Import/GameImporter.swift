@@ -60,19 +60,26 @@ enum GameImporter {
                       !exists(wrapper.lastPathComponent, in: target) { root = wrapper }
             }
 
-            let base = root.standardizedFileURL.pathComponents.count
-            let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey], options: .skipsHiddenFiles)
-            var count = 0
-            while let file = files?.nextObject() as? URL {
-                guard (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { continue }
-                let path = file.standardizedFileURL.pathComponents.dropFirst(base)
-                guard path.first != "__MACOSX" else { continue }
-                try replace(path.reduce(target) { $0.appendingPathComponent($1) }, with: file)
-                count += 1
-            }
-            guard count > 0 else { throw ImportError.empty(url.lastPathComponent) }
-            return count
+            let files = Self.files(in: root)
+            guard !files.isEmpty else { throw ImportError.empty(url.lastPathComponent) }
+            for file in files { try replace(target.appendingPathComponent(file.path), with: file.url) }
+            return files.count
         }
+    }
+
+    /// Todos los archivos de una carpeta, con su ruta dentro de ella.
+    static func files(in root: URL) -> [(url: URL, path: String, size: Int)] {
+        let base = root.standardizedFileURL.pathComponents.count
+        let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey]
+        let items = FileManager.default.enumerator(at: root, includingPropertiesForKeys: keys, options: .skipsHiddenFiles)
+        var files: [(url: URL, path: String, size: Int)] = []
+        while let file = items?.nextObject() as? URL {
+            guard let values = try? file.resourceValues(forKeys: Set(keys)), values.isRegularFile == true else { continue }
+            let path = file.standardizedFileURL.pathComponents.dropFirst(base)
+            guard path.first != "__MACOSX" else { continue }
+            files.append((file, path.joined(separator: "/"), values.fileSize ?? 0))
+        }
+        return files
     }
 
     /// Ficha de un juego que ya está en la carpeta de juegos.
@@ -81,13 +88,18 @@ enum GameImporter {
         let type = manifest?.type ?? EngineDetector.detect(folder: folder)
         let isRenPy = type.hasPrefix("renpy")
         if isRenPy { adoptDesktopSaves(in: folder) }
+        // En el manifiesto todos los campos son obligatorios: los que no se saben van vacíos.
+        func filled(_ value: String?) -> String? { value?.isEmpty == false ? value : nil }
+        let packagedIcon = filled(manifest?.icon).flatMap {
+            FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path) ? $0 : nil
+        }
         return Game(
             title: suggestedTitle ?? manifest?.name ?? RenPyVersionDetector.parseGameName(in: folder) ?? folder.lastPathComponent,
             id: id,
             folder: folder.path,
-            execFile: manifest?.executable,
-            icon: manifest?.icon ?? icon(in: folder, isRenPy: isRenPy),
-            version: manifest?.version ?? (isRenPy ? RenPyVersionDetector.parseGameVersion(in: folder, fallbackName: suggestedTitle) : nil),
+            execFile: filled(manifest?.executable),
+            icon: packagedIcon ?? icon(in: folder, isRenPy: isRenPy),
+            version: filled(manifest?.version) ?? (isRenPy ? RenPyVersionDetector.parseGameVersion(in: folder, fallbackName: suggestedTitle) : nil),
             type: type,
             date: Int64(Date().timeIntervalSince1970 * 1000),
             playCount: 0

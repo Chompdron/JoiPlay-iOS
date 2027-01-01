@@ -9,8 +9,8 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-# Apunta en el registro por dónde va el juego, para que la prueba sepa si responde a los toques, y
-# abre un enlace en la séptima frase.
+# Apunta en el registro por dónde va el juego, para que la prueba sepa si responde a los toques, y si
+# encuentra una imagen con tilde. Abre un enlace en la séptima frase.
 PROBE = '''
 init 1000 python:
     _joiplay_phrases = []
@@ -24,6 +24,9 @@ init 1000 python:
             _joiplay_phrases.append(1)
             if len(_joiplay_phrases) == 7:
                 renpy.open_url("https://example.com/")
+
+    if renpy.has_image("año", exact=True) and renpy.file("images/año.png").read():
+        print("PRUEBA tilde")
 
     config.label_callback = _joiplay_label
     config.all_character_callbacks.append(_joiplay_say)
@@ -52,6 +55,8 @@ with tempfile.TemporaryDirectory() as temporary:
     (source / "game/testcases.rpy").unlink(missing_ok=True)
     (source / "game/zz_prueba.rpy").write_text(PROBE, encoding="utf-8")
     shutil.copy(Path(__file__).with_name("prueba.webm"), source / "game")
+    # Con la tilde aparte de la letra, como la guarda muchas veces iOS.
+    shutil.copy(source / "ios-icon.png", source / "game/images/an\u0303o.png")
     for engine in engines:
         version = Path(engine).stem
         game = "demo-" + version

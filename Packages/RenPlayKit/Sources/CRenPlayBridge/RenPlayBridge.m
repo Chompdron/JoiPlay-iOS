@@ -362,14 +362,28 @@ static void renplay_sync_window_gesture_recognizers(BOOL enabled) {
     }
 }
 
+// JoiPlay addition. SDL creates its window as large as the screen, but the app may be smaller than that
+// when it runs in a window on an iPad.
+static void renplay_attach_sdl_window_to_scene(UIWindow *window) {
+    UIWindowScene *scene = renplay_resolve_target_scene();
+    if (scene == nil) {
+        return;
+    }
+    window.windowScene = scene;
+    CGRect bounds = CGRectZero;
+    if (@available(iOS 16.0, *)) {
+        bounds = scene.effectiveGeometry.coordinateSpace.bounds;
+    }
+    if (!CGRectIsEmpty(bounds) && !CGRectEqualToRect(window.frame, bounds)) {
+        window.frame = bounds;
+    }
+}
+
 @implementation UIWindow (RenPlaySDLScene)
 
 - (void)renplay_makeKeyAndVisible {
     if (self.windowScene == nil && renplay_is_sdl_window_object(self)) {
-        UIWindowScene *scene = renplay_resolve_target_scene();
-        if (scene != nil) {
-            self.windowScene = scene;
-        }
+        renplay_attach_sdl_window_to_scene(self);
     }
     [self renplay_makeKeyAndVisible];
     if (renplay_is_sdl_window_object(self) &&
@@ -381,10 +395,7 @@ static void renplay_sync_window_gesture_recognizers(BOOL enabled) {
 
 - (void)renplay_setHidden:(BOOL)hidden {
     if (!hidden && self.windowScene == nil && renplay_is_sdl_window_object(self)) {
-        UIWindowScene *scene = renplay_resolve_target_scene();
-        if (scene != nil) {
-            self.windowScene = scene;
-        }
+        renplay_attach_sdl_window_to_scene(self);
     }
     [self renplay_setHidden:hidden];
     if (!hidden &&
@@ -398,10 +409,7 @@ static void renplay_sync_window_gesture_recognizers(BOOL enabled) {
 - (void)renplay_setRootViewController:(UIViewController *)rootViewController {
     [self renplay_setRootViewController:rootViewController];
     if (rootViewController != nil && self.windowScene == nil && renplay_is_sdl_window_object(self)) {
-        UIWindowScene *scene = renplay_resolve_target_scene();
-        if (scene != nil) {
-            self.windowScene = scene;
-        }
+        renplay_attach_sdl_window_to_scene(self);
     }
 }
 

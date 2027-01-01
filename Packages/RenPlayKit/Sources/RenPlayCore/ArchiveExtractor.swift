@@ -74,7 +74,7 @@ private func cArchiveTransformCallback(
         return -2
     }
     let ctx = Unmanaged<ArchiveCallbackContext>.fromOpaque(ctxPtr).takeUnretainedValue()
-    let raw = String(cString: rawPathPtr)
+    let raw = ArchiveExtractor.decodeName(UnsafeRawBufferPointer(start: rawPathPtr, count: strlen(rawPathPtr)))
 
     var normalized = raw.replacingOccurrences(of: "\\", with: "/")
     while normalized.hasPrefix("./") {
@@ -183,6 +183,15 @@ public enum ArchiveExtractor {
             return (filename as NSString).deletingPathExtension
         }
         return (filename as NSString).deletingPathExtension
+    }
+
+    /// JoiPlay addition. Names that are not UTF-8 use the code page of MS-DOS, which is what the zip format
+    /// says and what Windows and JoiPlay for Android do.
+    static func decodeName<Bytes: Sequence>(_ bytes: Bytes) -> String where Bytes.Element == UInt8 {
+        let data = Data(bytes)
+        if let name = String(data: data, encoding: .utf8) { return name }
+        let dos = CFStringConvertEncodingToNSStringEncoding(0x0400) // kCFStringEncodingDOSLatinUS, page 437.
+        return String(data: data, encoding: String.Encoding(rawValue: dos)) ?? String(decoding: data, as: UTF8.self)
     }
 
     public static func sanitizeRelativePath(_ rawPath: String) throws -> String {
@@ -569,6 +578,12 @@ public enum ArchiveExtractor {
         if rc == CZLIB_ARCHIVE_OK {
             return
         }
+        if rc == CZLIB_ARCHIVE_ERR_NAMES {
+            // JoiPlay change: the zip reader in this file can read those names. Other formats have no
+            // other reader, so the rest of the files are better than nothing.
+            if hasPKZipSignature(at: archiveURL) { throw ArchiveError.invalidZip }
+            return
+        }
 
         let msgBytes = errBuf.prefix(while: { $0 != 0 }).map { UInt8(bitPattern: $0) }
         let msg = String(decoding: msgBytes, as: UTF8.self)
@@ -800,7 +815,7 @@ public enum ArchiveExtractor {
             }
 
             let nameData = cd.subdata(in: nameStart..<(nameStart + nameLen))
-            let name = String(decoding: nameData, as: UTF8.self)
+            let name = decodeName(nameData)
 
             var compSize = UInt64(compSize32)
             var uncompSize = UInt64(uncompSize32)

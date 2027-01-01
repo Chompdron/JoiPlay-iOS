@@ -42,6 +42,8 @@ final class AppState: ObservableObject {
     @Published var message: Message?
     @Published var passwordRequest: PasswordRequest?
     @Published var openGame: OpenGame?
+    /// Juego ya empaquetado que falta compartir.
+    @Published var exported: SharedFile?
 
     let renpy = RenPyRuntime()
     private let runtimes = RuntimeManager.shared
@@ -211,6 +213,19 @@ final class AppState: ObservableObject {
             message = Message(title: game.title, text: text, actionTitle: "Usar el motor") { [self] in
                 runTool(deletingArchives ? .unpackAndDelete : .unpack, on: game)
             }
+        }
+    }
+
+    func export(_ game: Game) {
+        guard activity == nil else { return }
+        activity = Activity(title: "Exportando \(game.title)", fraction: 0)
+        let progress = progressHandler()
+        Task {
+            let result = await Task.detached(priority: .userInitiated) {
+                Swift.Result { try GameExporter.export(game, progress: progress) }
+            }.value
+            activity = nil
+            report { exported = SharedFile(url: try result.get()) }
         }
     }
 

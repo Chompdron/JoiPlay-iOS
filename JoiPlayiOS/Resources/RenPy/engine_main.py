@@ -585,6 +585,17 @@ def _install_joiplay_settings(renpy_mod):
         # main() copies this flag to renpy.game.args.compile before loading the scripts.
         renpy_mod.session["compile"] = True
 
+    # iOS often stores the accents of a file name apart from their letters, and scripts do not write them
+    # that way. Ren'Py names images and languages after the files without noticing.
+    from unicodedata import normalize
+
+    def join_accents(original):
+        def walkdir(path, *args):
+            return [normalize("NFC", name) for name in original(path, *args)]
+        return walkdir
+
+    _compat_wrap(renpy_mod.loader, "walkdir", join_accents)
+
 
 def _install_renplay_compat_patches(renpy_mod):
     if os.environ.get("RENPY_COMPAT_PATCHES") != "1" or os.environ.get("RENPY_SAFE_MODE") == "1":

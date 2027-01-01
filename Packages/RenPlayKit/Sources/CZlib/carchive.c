@@ -19,6 +19,9 @@
 #include <dlfcn.h>
 #include <pthread.h>
 #endif
+#ifdef __APPLE__
+#include <xlocale.h>
+#endif
 
 // libarchive v3 ABI types and constants declared directly because Apple iPhoneOS SDK
 // ships libarchive.2.tbd without public <archive.h> headers.
@@ -331,7 +334,7 @@ int czlib_extract_archive(
     );
 }
 
-int czlib_extract_archive_with_password(
+static int extract_archive(
     const char *archive_path,
     const char *dest_dir,
     const char *password,
@@ -435,6 +438,7 @@ int czlib_extract_archive_with_password(
     size_t clean_dest_len = dest_len - (size_t)strip_trailing_slash;
     char rel_buf[4096];
     size_t entry_idx = 0;
+    size_t unnamed = 0;
     uint64_t last_reported_bytes = 0;
     int final_status = CZLIB_ARCHIVE_OK;
 
@@ -482,6 +486,7 @@ int czlib_extract_archive_with_password(
             raw_name = sym_archive_entry_pathname(entry);
         }
         if (!raw_name) {
+            unnamed += (size_t)is_reg;
             sym_archive_read_data_skip(a);
             continue;
         }
@@ -613,7 +618,40 @@ int czlib_extract_archive_with_password(
     }
 
     sym_archive_read_free(a);
+    if (final_status == CZLIB_ARCHIVE_OK && unnamed > 0) {
+        set_err(err_buf, err_cap, "Some file names cannot be read");
+        final_status = CZLIB_ARCHIVE_ERR_NAMES;
+    }
     return final_status;
+}
+
+// JoiPlay change: libarchive converts the names to the locale of the thread and loses the ones that do
+// not fit. Apps start with the "C" locale, which is plain ASCII, so files with accents were skipped.
+int czlib_extract_archive_with_password(
+    const char *archive_path,
+    const char *dest_dir,
+    const char *password,
+    czlib_path_transform_fn transform_cb,
+    czlib_progress_fn progress_cb,
+    void *userdata,
+    char *err_buf,
+    size_t err_cap
+) {
+#ifdef __APPLE__
+    locale_t utf8 = newlocale(LC_CTYPE_MASK, "UTF-8", NULL);
+    if (!utf8) {
+        utf8 = newlocale(LC_CTYPE_MASK, "en_US.UTF-8", NULL);
+    }
+    locale_t previous = utf8 ? uselocale(utf8) : NULL;
+#endif
+    int status = extract_archive(archive_path, dest_dir, password, transform_cb, progress_cb, userdata, err_buf, err_cap);
+#ifdef __APPLE__
+    if (utf8) {
+        uselocale(previous);
+        freelocale(utf8);
+    }
+#endif
+    return status;
 }
 
 int czlib_zstd_compress(

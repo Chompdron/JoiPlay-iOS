@@ -5,6 +5,7 @@ import SwiftUI
 struct GameDetailView: View {
     @EnvironmentObject private var appState: AppState
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     let gameID: String
     @State private var isRenaming = false
     @State private var isDeleting = false
@@ -55,11 +56,19 @@ struct GameDetailView: View {
                 if game.isRenPy { RenPyEngineInfo(game: game) }
                 LabeledContent("Veces abierto", value: "\(game.playCount ?? 0)")
                 LabeledContent("Carpeta", value: "JoiPlay/games/\(game.folderURL.lastPathComponent)")
+                if let folder = URL(string: "shareddocuments://" + game.folderURL.path(percentEncoded: true)) {
+                    Button("Abrir la carpeta en Archivos", systemImage: "folder") { openURL(folder) }
+                }
             }
             Section {
                 ShortcutsLink()
             } footer: {
                 Text("En la app Atajos, usa la acción «Jugar» con este juego y añádela a la pantalla de inicio.")
+            }
+            Section {
+                Button("Exportar el juego", systemImage: "square.and.arrow.up") { appState.export(game) }
+            } footer: {
+                Text("Crea un .jgp con el juego y tus partidas, para abrirlo con JoiPlay en otro dispositivo. Necesita tanto espacio libre como ocupa el juego.")
             }
             Section {
                 Button("Cambiar el nombre", systemImage: "pencil") {
@@ -74,6 +83,7 @@ struct GameDetailView: View {
         }
         .navigationTitle(game.title)
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $appState.exported, onDismiss: GameExporter.clean) { ShareSheet(url: $0.url) }
         .onChange(of: cover) {
             guard let item = cover else { return }
             cover = nil

@@ -57,6 +57,78 @@ final class ImporterTests: TemporaryFolderTestCase {
         XCTAssertEqual(game.iconURL?.lastPathComponent, "icono.png")
     }
 
+    /// Cada programa guarda las tildes a su manera, y ningún archivo se puede quedar fuera.
+    func testKeepsFilesWithAccentsInTheirNames() throws {
+        func images(_ name: String, _ contents: String) throws -> [String] {
+            let file = folder.appendingPathComponent(name)
+            try XCTUnwrap(Data(base64Encoded: contents)).write(to: file)
+            let game = try GameImporter.importItem(at: file) { _, _ in }
+            imported.append(game)
+            return try FileManager.default.contentsOfDirectory(atPath: game.folder + "/game/images").sorted()
+        }
+        // Hecho con 7-Zip.
+        XCTAssertEqual(try images("tildes.7z", "N3q8ryccAASJ22kBKAAAAAAAAADqAAAAAAAAAD7nuSMBACN0aWxkZWphcG9ubGFiZWwgc3RhcnQ6DQogICAgcmV0dXJuDQoAAQQG"
+            + "AAEJKAAHCwEAASEhAQAMJAAIDQMJBQUKAasA2vHwW6SK6Jbl7wAABQUOAcAZCwAAAAAAAAAAAAAAEYCRAGcAYQBtAGUAAABnAGEA"
+            + "bQBlAC8AaQBtAGEAZwBlAHMAAABnAGEAbQBlAC8AaQBtAGEAZwBlAHMALwBhAPEAbwAuAHAAbgBnAAAAZwBhAG0AZQAvAGkAbQBh"
+            + "AGcAZQBzAC8A5WUsZy4AcABuAGcAAABnAGEAbQBlAC8AcwBjAHIAaQBwAHQALgByAHAAeQAAABUWAQAQAAAAEAAAACAAAAAgAAAA"
+            + "IAAAAAAA"), ["año.png", "日本.png"])
+        // Hecho con Windows, que no usa UTF-8.
+        XCTAssertEqual(try images("windows.zip", "UEsDBBQACAAIAMYcIV4AAAAAAAAAABoAAAAPACAAZ2FtZS9zY3JpcHQucnB5VVQNAAcEdDdrBHQ3awR0N2t1eAsAAQQAAAAABAAA"
+            + "AADLSUxKzVEoLkksKrHi5VIAgqLUktKiPF4uAFBLBwjoluXvGgAAABoAAABQSwMEFAAIAAgAxhwhXgAAAAAAAAAABQAAABMAIABn"
+            + "YW1lL2ltYWdlcy9hpG8ucG5nVVQNAAcEdDdrBHQ3awR0N2t1eAsAAQQAAAAABAAAAAArycxJSQUAUEsHCKsA2vEHAAAABQAAAFBL"
+            + "AQIUAxQACAAIAMYcIV7oluXvGgAAABoAAAAPACAAAAAAAAAAAAC2gQAAAABnYW1lL3NjcmlwdC5ycHlVVA0ABwR0N2sEdDdrBHQ3"
+            + "a3V4CwABBAAAAAAEAAAAAFBLAQIUAxQACAAIAMYcIV6rANrxBwAAAAUAAAATACAAAAAAAAAAAAC2gXcAAABnYW1lL2ltYWdlcy9h"
+            + "pG8ucG5nVVQNAAcEdDdrBHQ3awR0N2t1eAsAAQQAAAAABAAAAABQSwUGAAAAAAIAAgC+AAAA3wAAAAAA"), ["año.png"])
+    }
+
+    func testAnExportedGameCanBeImportedAgain() throws {
+        let game = try importZip(named: "Viaje.zip", [
+            "game/script.rpy": "label start:\n    return\n", "game/vacio.txt": "", "saves/1-1-LT1.save": "partida",
+        ])
+        try Data("tilde".utf8).write(to: game.folderURL.appendingPathComponent("game/año.png"))
+        let package = try GameExporter.export(game) { _, _ in }
+        defer { GameExporter.clean() }
+        XCTAssertEqual(package.lastPathComponent, "\(game.id).jgp")
+        // Android distingue una ñ de una n con su tilde aparte.
+        let names = try ArchiveExtractor.listZipEntries(at: package).map { Array($0.name.utf8) }
+        XCTAssertTrue(names.contains(Array("game/a\u{F1}o.png".utf8)))
+
+        let copy = try GameImporter.importItem(at: package) { _, _ in }
+        imported.append(copy)
+        XCTAssertNotEqual(copy.id, game.id)
+        XCTAssertEqual(copy.title, game.title)
+        XCTAssertEqual(copy.type, game.type)
+        XCTAssertEqual(copy.version, game.version)
+        let files = GameImporter.files(in: game.folderURL)
+        XCTAssertEqual(files.count, 4)
+        for file in files {
+            XCTAssertEqual(try Data(contentsOf: copy.folderURL.appendingPathComponent(file.path)),
+                           try Data(contentsOf: file.url), file.path)
+        }
+    }
+
+    func testWritesZipsOfMoreThanFourGigabytes() throws {
+        // Con un límite de diez bytes, todo lo demás usa los campos de 64 bits.
+        let url = folder.appendingPathComponent("grande.zip")
+        let long = String(repeating: "largo ", count: 50)
+        let zip = try ZipWriter(url: url, limit: 10)
+        try zip.add("corto.txt", data: Data("corto".utf8))
+        try zip.add("sub/largo.txt", contentsOf: try write("largo.txt", long))
+        try zip.add("sub/final.txt", data: Data("final".utf8))
+        try zip.finish()
+
+        XCTAssertEqual(try ArchiveExtractor.readZipEntry(named: "sub/largo.txt", from: url), Data(long.utf8))
+        XCTAssertEqual(try ArchiveExtractor.readZipEntry(named: "sub/final.txt", from: url), Data("final".utf8))
+        // Con otra extensión lo lee el sistema, sin recurrir al lector de RenPlay.
+        let other = folder.appendingPathComponent("grande.7z")
+        try FileManager.default.copyItem(at: url, to: other)
+        let target = folder.appendingPathComponent("extraído")
+        try ArchiveExtractor.extractArchive(at: other, to: target)
+        XCTAssertEqual(try Data(contentsOf: target.appendingPathComponent("sub/largo.txt")), Data(long.utf8))
+        XCTAssertEqual(try Data(contentsOf: target.appendingPathComponent("corto.txt")), Data("corto".utf8))
+        XCTAssertEqual(try Data(contentsOf: target.appendingPathComponent("sub/final.txt")), Data("final".utf8))
+    }
+
     func testImportsAFolder() throws {
         try write("Carpeta/game/script.rpy", "label start:\n    return\n")
         let game = try GameImporter.importItem(at: folder.appendingPathComponent("Carpeta")) { _, _ in }

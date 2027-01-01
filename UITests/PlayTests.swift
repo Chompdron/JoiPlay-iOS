@@ -31,6 +31,46 @@ final class PlayTests: XCTestCase {
         }
     }
 
+    /// Un juego se puede sacar de JoiPlay: con la app Archivos o empaquetado en un .jgp.
+    func testOpensTheFolderAndExports() throws {
+        let version = try versions()[0]
+        openApp()
+        let card = app.buttons["Ajustes de Demo \(version)"]
+        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        card.tap()
+
+        scrollAndTap("Abrir la carpeta en Archivos")
+        let files = XCUIApplication(bundleIdentifier: "com.apple.DocumentsApp")
+        XCTAssertTrue(files.wait(for: .runningForeground, timeout: 20), "no se abre la app Archivos")
+        sleep(3)
+        capture("11-archivos")
+        app.activate()
+
+        scrollAndTap("Exportar el juego")
+        let package = try appData().appendingPathComponent("tmp/export/demo-\(version).jgp")
+        var size = -1
+        let deadline = Date(timeIntervalSinceNow: 60)
+        while Date() < deadline {
+            sleep(2)
+            let now = (try? FileManager.default.attributesOfItem(atPath: package.path))?[.size] as? Int ?? 0
+            if now > 0, now == size { break }
+            size = now
+        }
+        XCTAssertGreaterThan(size, 1_000_000, "no se ha exportado el juego")
+        capture("12-exportar")
+        let attachment = XCTAttachment(contentsOfFile: package)
+        attachment.name = "demo"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func scrollAndTap(_ name: String) {
+        let button = app.buttons[name]
+        for _ in 0..<8 where !(button.exists && button.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(button.exists && button.isHittable, "no se ve «\(name)»")
+        button.tap()
+    }
+
     func testEachEnginePlaysTheDemo() throws {
         for version in try versions() {
             XCTContext.runActivity(named: "Ren'Py \(version)") { _ in
@@ -250,6 +290,8 @@ final class PlayTests: XCTestCase {
 
     private func play(_ version: String) throws {
         try start(version)
+        XCTAssertTrue(try waitForPhrases(1, of: version, timeout: 5).contains("PRUEBA tilde"),
+                      "Ren'Py \(version): no encuentra la imagen con tilde")
         check(capture("\(version)-1-fondo"), version)
         for phrase in 2...6 {
             tapScreen()

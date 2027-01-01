@@ -14,7 +14,9 @@ enum {
     CZLIB_ARCHIVE_ERR_UNSAFE_PATH = -3,
     CZLIB_ARCHIVE_ERR_ENCRYPTED = -4,
     CZLIB_ARCHIVE_ERR_IO = -5,
-    CZLIB_ARCHIVE_ERR_WRONG_PASSWORD = -6
+    CZLIB_ARCHIVE_ERR_WRONG_PASSWORD = -6,
+    // JoiPlay addition: everything is extracted, except the files whose name cannot be read.
+    CZLIB_ARCHIVE_ERR_NAMES = -7
 };
 
 // Returns 0 to extract into out_rel, 1 to skip entry, -1 on unsafe path, -2 on other error.
