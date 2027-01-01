@@ -35,6 +35,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 35
     strategy:
+      fail-fast: false
       matrix:
         trabajo: ${{ fromJSON(inputs.trabajo == 'ipa' && '["ipa"]' || inputs.trabajo == 'pruebas' && '["pruebas"]' || '["ipa", "pruebas"]') }}
     steps:

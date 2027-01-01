@@ -371,7 +371,7 @@ static void renplay_attach_sdl_window_to_scene(UIWindow *window) {
     }
     window.windowScene = scene;
     CGRect bounds = CGRectZero;
-    if (@available(iOS 16.0, *)) {
+    if (@available(iOS 26.0, *)) {
         bounds = scene.effectiveGeometry.coordinateSpace.bounds;
     }
     if (!CGRectIsEmpty(bounds) && !CGRectEqualToRect(window.frame, bounds)) {

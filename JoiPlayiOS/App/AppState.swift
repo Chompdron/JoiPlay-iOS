@@ -249,7 +249,7 @@ final class AppState: ObservableObject {
     private func run(_ title: String, _ work: @escaping (@escaping (String) -> Void) async throws -> Void) {
         guard activity == nil else { return }
         activity = Activity(title: title)
-        Task {
+        Task { [self] in
             do {
                 try await work { [weak self] in self?.activity?.detail = $0 }
             } catch {
