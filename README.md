@@ -34,6 +34,7 @@ Diferencias con Android:
 - El renderizador antiguo solo existe hasta Ren'Py 8.3.
 - No hay animaciones Live2D: su biblioteca es propietaria y los motores de iOS no la llevan.
 - Los juegos no tienen conexión a internet salvo que se active en sus ajustes.
+- En el iPad, el ajuste de pantalla horizontal o vertical no la gira, porque iPadOS no lo permite. El juego se ve entero, con bandas negras si hace falta.
 
 ## Compilar
 

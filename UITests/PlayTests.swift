@@ -42,7 +42,9 @@ final class PlayTests: XCTestCase {
         scrollAndTap("Abrir la carpeta en Archivos")
         let files = XCUIApplication(bundleIdentifier: "com.apple.DocumentsApp")
         XCTAssertTrue(files.wait(for: .runningForeground, timeout: 20), "no se abre la app Archivos")
-        sleep(3)
+        let title = files.descendants(matching: .any)["demo-\(version)"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 20), "Archivos no enseña la carpeta del juego")
+        sleep(1)
         capture("11-archivos")
         app.activate()
 
@@ -72,6 +74,9 @@ final class PlayTests: XCTestCase {
     }
 
     func testEachEnginePlaysTheDemo() throws {
+        // Un iPad no deja que la app gire la pantalla: hay que girarlo a él.
+        if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
+        defer { XCUIDevice.shared.orientation = .portrait }
         for version in try versions() {
             XCTContext.runActivity(named: "Ren'Py \(version)") { _ in
                 do { try play(version) } catch { XCTFail("Ren'Py \(version): \(error)") }
