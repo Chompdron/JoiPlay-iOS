@@ -1266,6 +1266,7 @@ private final class GameOverlayViewController: UIViewController, UITableViewData
             self?.closeModal()
         }
         let quitBtn = makePrimaryButton("Salir", color: .systemRed) {
+            RunningGame.end()
             renplay_request_command(Int32(RENPLAY_CMD_QUIT))
         }
         row.addArrangedSubview(cancelBtn)

@@ -30,6 +30,7 @@ Diferencias con Android:
 - **Al salir de un juego de Ren'Py, JoiPlay se cierra.** El motor no se puede descargar de la memoria, así que cada sesión admite un solo juego.
 - El ajuste de vídeo por hardware no aparece: en iOS no cambia nada.
 - El renderizador antiguo solo existe hasta Ren'Py 8.3.
+- No hay animaciones Live2D: su biblioteca es propietaria y los motores de iOS no la llevan.
 - Los juegos no tienen conexión a internet salvo que se active en sus ajustes.
 
 ## Compilar
