@@ -30,6 +30,9 @@ targets:
       - path: Vendor/Engines
         type: folder
         buildPhase: resources
+      - path: Vendor/Ruffle
+        type: folder
+        buildPhase: resources
       # Textos de licencia, que se pueden leer en Ajustes.
       - path: LICENSE
         buildPhase: resources
@@ -57,14 +60,14 @@ targets:
         OTHER_LDFLAGS: ["$(inherited)", "-Wl,-export_dynamic"]
     postBuildScripts:
       # Cada motor se abre con dlopen al lanzar el juego: se incrusta, pero no se enlaza.
-      - name: Incrustar motores Ren'Py
+      - name: Incrustar motores
         basedOnDependencyAnalysis: false
         script: |
           set -euo pipefail
           DEST="$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH"
           mkdir -p "$DEST"
-          for fw in "$SRCROOT"/Vendor/Frameworks/renpy*.framework; do
-            [ -d "$fw" ] || continue
+          for fw in "$SRCROOT"/Vendor/Frameworks/*.framework; do
+            [ "$(basename "$fw")" != MetalANGLE.framework ] || continue
             rsync -a --delete "$fw" "$DEST/"
             if [ "${CODE_SIGNING_ALLOWED:-NO}" = "YES" ] && [ -n "${EXPANDED_CODE_SIGN_IDENTITY:-}" ]; then
               codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" "$DEST/$(basename "$fw")"

@@ -1,5 +1,5 @@
-# Motores Ren'Py precompilados: release engines-v1 de github.com/Cat-Ling/RenPlay.
 # sha256  archivo
+# Motores Ren'Py precompilados: release engines-v1 de github.com/Cat-Ling/RenPlay.
 d3289ec48c54bfd0c78981c1deb0a14268810384e339cc2093d994564593dfd7  MetalANGLE.framework.zip
 e92328810e3bac1250da2bb46a765134854c37a6eb3435da4671ded274fb0f51  engines-manifest.json
 3976b369cafd21e51b81f84bedd17796f3ecf65f76f17c4fc99222e8d06ac40a  TheQuestionDemo.zip
@@ -35,3 +35,13 @@ a7c418d8e9bdd59d51b8f7a5104a88aa82519be66c7204b6b9421aceae968cb6  renpy-8.5.2-en
 fb225c311d385ad86fccec36f3ead00bda6aaea1bb397190cddd7b207b5b271f  renpy-8.5.3-framework.zip
 1ac3ec6e96e085bd339535eb90590e50845fe7601536d7aa95883aeeb32e0188  renpy-8.6.2-engine.zip
 c1cf948d44b45abee6f41eeb71b9fcfa87f3027268ec34fded6b754aed68db61  renpy-8.6.2-framework.zip
+# RPG Maker XP, VX y VX Ace: release v45 de github.com/mateo-m/mkxp-z-apple-mobile, y el ANGLE con el
+# que se compiló, de github.com/mateo-m/empo-deps.
+8822d3d6b445b86a5809a126c5c3f463dbf807fa582ea7f4e9e91c5022f5384a  mkxp-z-ios.tar.gz
+109664af7485374af92829cee2db3f6d54add2c212ce168f26f218858234de7b  angle-apple-prebuilt.tar.gz
+# Godot: plantilla de iOS de las publicaciones oficiales de github.com/godotengine/godot.
+7a695c8a3ad860e0c543c1ef888b59b3f41d8f1d3cc21f55062281583c74a4fc  godot-3.6.3.zip
+9e24551f50f392147648fb2071e61d738a0d09fb6195d7cd7911fe07a1fe9a72  godot-4.4.1.zip
+03c70ecf0ae27885ca93ce942e74dd4c0d5f7354370f7fa2152ba68c24174d1e  godot-4.8.zip
+# Flash: nightly-2027-01-01 de github.com/ruffle-rs/ruffle.
+a0201e3195cf3a011c3aeb20302e610520dbeadcea6159849f2b5ad63f5953bf  ruffle-nightly-2027_01_01-web-selfhosted.zip

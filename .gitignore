@@ -9,4 +9,5 @@ dist/
 JoiPlayiOS.xcodeproj/
 Vendor/Frameworks/
 Vendor/Engines/
+Vendor/Ruffle/
 Vendor/.cache/

@@ -40,10 +40,21 @@ jobs:
         trabajo: ${{ fromJSON(inputs.trabajo == 'ipa' && '["ipa"]' || inputs.trabajo == 'pruebas' && '["pruebas"]' || '["ipa", "pruebas"]') }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/cache@v6
+      # Se guarda en cuanto están listos, aunque después falle la compilación o una prueba.
+      - id: cache
+        uses: actions/cache/restore@v6
         with:
           path: Vendor/.cache
-          key: ${{ matrix.trabajo }}-${{ hashFiles('engines.lock', 'scripts/fetch_engines.sh') }}-${{ inputs.motores }}
+          key: motores-${{ matrix.trabajo }}-${{ hashFiles('engines.lock', 'scripts/*engines.sh', 'Native/**') }}-${{ inputs.motores }}
+          restore-keys: motores-${{ matrix.trabajo }}-
+      - run: scripts/fetch_engines.sh ${{ matrix.trabajo == 'pruebas' && '--demo' || '' }} $MOTORES
+        env:
+          MOTORES: ${{ inputs.motores }}
+      - uses: actions/cache/save@v6
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: Vendor/.cache
+          key: ${{ steps.cache.outputs.cache-primary-key }}
       - run: brew install xcodegen
       # Con un teclado físico conectado, el simulador no enseña el de la pantalla.
       - run: defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
