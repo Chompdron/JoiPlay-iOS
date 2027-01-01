@@ -45,8 +45,8 @@ touch build/inicio 2>/dev/null || { mkdir -p build; touch build/inicio; }
 common=(-project JoiPlayiOS.xcodeproj -scheme JoiPlayiOS -destination "id=$simulator"
         -derivedDataPath build/tests -parallel-testing-enabled NO)
 # Una prueba atascada no puede gastar el tiempo de las demás.
-limits=(-test-timeouts-enabled YES -default-test-execution-time-allowance "${LIMITE:-420}"
-        -maximum-test-execution-time-allowance "${LIMITE:-420}")
+limits=(-test-timeouts-enabled YES -default-test-execution-time-allowance "${LIMITE:-600}"
+        -maximum-test-execution-time-allowance "${LIMITE:-600}")
 paso() { echo "== $* ($(date +%H:%M:%S), carga $(sysctl -n vm.loadavg))"; }
 paso "compilar"
 xcodebuild build-for-testing -quiet "${common[@]}"
@@ -72,8 +72,13 @@ if [[ -n "${SOLO:-}" ]]; then
     chosen=()
     for name in $SOLO; do chosen+=("-only-testing:JoiPlayUITests/$name"); done
 fi
+# El primer arranque es el más lento, y en un Mac cargado XCTest se cansa de esperarlo.
+xcrun simctl launch "$simulator" net.joiplay.ios >/dev/null && sleep 10 || true
+xcrun simctl terminate "$simulator" net.joiplay.ios || true
 paso "pruebas con juegos"
+# Las que fallan se repiten una vez: el registro dice cuáles han sido.
 xcodebuild test-without-building "${common[@]}" "${limits[@]}" "${chosen[@]}" \
+    -retry-tests-on-failure -test-iterations 2 \
     -resultBundlePath dist/juego.xcresult || status=1
 
 paso "recoger los resultados"

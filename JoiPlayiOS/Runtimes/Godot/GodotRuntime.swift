@@ -62,11 +62,12 @@ struct GodotRuntime: RuntimeProvider {
         guard !Self.usesDotNet(game.folderURL) else { throw GodotError.dotNet }
 
         status("Godot \(engine.version)")
-        let workspace = try GodotWorkspace(game: game, pack: pack)
+        let workspace = try GodotWorkspace(
+            game: game, pack: pack, compatibility: request.settings.others[Self.compatibilityKey]?.boolValue == true)
         let library = try GodotLibrary(engine)
         NativeEngine.captureOutput(in: game.logsURL.appendingPathComponent("godot-consola.log"))
         RunningGame.begin(game.title)
-        let code = try library.setUp(workspace, compatibility: request.settings.others[Self.compatibilityKey]?.boolValue == true)
+        let code = try library.setUp(workspace)
         guard code == 0, let controller = library.viewController() else {
             RunningGame.end()
             throw GodotError.failed(code)
@@ -98,34 +99,55 @@ struct GodotRuntime: RuntimeProvider {
 /// Carpeta desde la que arranca Godot: un enlace al paquete y los ajustes que pone JoiPlay, que el
 /// motor lee de `override.cfg` al lado del paquete.
 struct GodotWorkspace {
-    let arguments: [String]
+    /// No existe: el motor abre el paquete que se llama como su ejecutable.
+    let executable: URL
+    let gameFolder: URL
     let userFolder: URL
     let cacheFolder: URL
 
-    init(game: Game, pack: GodotPack) throws {
+    init(game: Game, pack: GodotPack, compatibility: Bool) throws {
         let fm = FileManager.default
         let folder = game.runtimeURL
         try? fm.removeItem(at: folder)
+        executable = folder.appendingPathComponent("juego")
+        gameFolder = game.folderURL
         cacheFolder = folder.appendingPathComponent("cache", isDirectory: true)
         userFolder = game.savesURL
         for folder in [folder, cacheFolder, userFolder, game.logsURL] {
             try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         }
 
-        let link = folder.appendingPathComponent("juego.pck")
-        try fm.createSymbolicLink(at: link, withDestinationURL: pack.url)
+        try fm.createSymbolicLink(at: executable.appendingPathExtension("pck"), withDestinationURL: pack.url)
         let own = try? String(contentsOf: pack.url.deletingLastPathComponent().appendingPathComponent("override.cfg"), encoding: .utf8)
         let log = game.logsURL.appendingPathComponent("godot.log")
-        try Self.overrides(major: pack.major, log: log, own: own)
+        try Self.overrides(major: pack.major, log: log, own: own, compatibility: compatibility || Self.isSimulator)
             .write(to: folder.appendingPathComponent("override.cfg"), atomically: true, encoding: .utf8)
+    }
 
-        // El motor pasa a la carpeta de su ejecutable, que en el ordenador es la del juego.
-        arguments = [game.folderURL.appendingPathComponent("juego").path, "--path", game.folder, "--main-pack", link.path]
+    /// El simulador no tiene los gráficos que pide el renderizador normal de Godot 4.
+    private static var isSimulator: Bool {
+        #if targetEnvironment(simulator)
+        return true
+        #else
+        return false
+        #endif
     }
 
     /// - own: el `override.cfg` del juego, si lo trae.
-    static func overrides(major: Int, log: URL, own: String?) -> String {
+    /// - compatibility: usar el renderizador más sencillo. Tiene que ir aquí y no en la línea de comandos:
+    ///   en iOS, Godot prepara la pantalla según los ajustes del juego.
+    static func overrides(major: Int, log: URL, own: String?, compatibility: Bool) -> String {
         let section = major >= 4 ? "debug" : "logging"
+        let (renderer, simplest) = major >= 4
+            ? ("renderer/rendering_method", "gl_compatibility") : ("quality/driver/driver_name", "GLES2")
+        let rendering = """
+
+        [rendering]
+
+        \(renderer)="\(simplest)"
+        \(renderer).mobile="\(simplest)"
+
+        """
         return """
         _custom_features="s3tc,bptc"
         \(own ?? "")
@@ -139,7 +161,7 @@ struct GodotWorkspace {
         file_logging/enable_file_logging=true
         file_logging/log_path="\(log.path)"
 
-        """
+        """ + (compatibility ? rendering : "")
     }
 }
 
@@ -149,41 +171,18 @@ struct GodotLibrary {
     private typealias SetFlag = @convention(c) (Bool) -> Void
 
     private let library: NativeEngine
-    private let engine: GodotEngine
 
     init(_ engine: GodotEngine) throws {
-        self.engine = engine
         library = try NativeEngine.open(engine.name, engine: "Godot \(engine.version)")
     }
 
-    func setUp(_ workspace: GodotWorkspace, compatibility: Bool) throws -> Int32 {
-        typealias SetUp = @convention(c) (Int32, UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>, UnsafePointer<CChar>,
+    func setUp(_ workspace: GodotWorkspace) throws -> Int32 {
+        typealias SetUp = @convention(c) (UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafePointer<CChar>,
                                           UnsafePointer<CChar>, @Sendable @convention(c) () -> Void) -> Int32
         let setUp = try library.function("joi_godot_setup", as: SetUp.self)
-        // El motor guarda estos punteros: no se liberan.
-        let arguments = workspace.arguments + Self.driver(for: engine, compatibility: compatibility)
-        let argv = UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>.allocate(capacity: arguments.count + 1)
-        for (index, argument) in arguments.enumerated() { argv[index] = strdup(argument) }
-        argv[arguments.count] = nil
-        return setUp(Int32(arguments.count), argv, workspace.userFolder.path, workspace.cacheFolder.path) {
+        return setUp(workspace.executable.path, workspace.gameFolder.path, workspace.userFolder.path, workspace.cacheFolder.path) {
             DispatchQueue.main.async { MainActor.assumeIsolated { GodotViewController.gameDidQuit() } }
         }
-    }
-
-    /// El simulador no tiene los gráficos que pide el renderizador normal de Godot 4.
-    private static var isSimulator: Bool {
-        #if targetEnvironment(simulator)
-        return true
-        #else
-        return false
-        #endif
-    }
-
-    private static func driver(for engine: GodotEngine, compatibility: Bool) -> [String] {
-        guard compatibility || isSimulator else { return [] }
-        return engine.major >= 4
-            ? ["--rendering-method", "gl_compatibility", "--rendering-driver", "opengl3"]
-            : ["--video-driver", "GLES2"]
     }
 
     func viewController() -> UIViewController? {

@@ -107,3 +107,5 @@ schemes:
         JoiPlayUITests: [test]
     test:
       targets: [JoiPlayTests, JoiPlayUITests]
+      # Las pruebas hacen sus propias capturas, y grabar la pantalla ocupa mucho el procesador.
+      captureScreenshotsAutomatically: false

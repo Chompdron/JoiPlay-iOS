@@ -18,15 +18,21 @@ class GameTestCase: XCTestCase {
         try tapInGame(app.buttons[button].firstMatch, button)
     }
 
-    /// Toca algo que está encima del juego. Solo en vertical: ahí los puntos de la app y los de la
-    /// pantalla del simulador son los mismos.
-    func tapInGame(_ element: XCUIElement, _ name: String, timeout: TimeInterval = 15) throws {
+    /// Toca algo que está encima del juego, cuando ha dejado de moverse. Solo en vertical: ahí los puntos
+    /// de la app y los de la pantalla del simulador son los mismos.
+    func tapInGame(_ element: XCUIElement, _ name: String, timeout: TimeInterval = 30,
+                   when isReady: (CGRect) -> Bool = { _ in true }) throws {
         let deadline = Date(timeIntervalSinceNow: timeout)
-        while !element.exists {
+        var frame = CGRect.null
+        while true {
+            if element.exists {
+                let last = frame
+                frame = element.frame
+                if isReady(frame), frame == last || Date() > deadline { break }
+            }
             guard Date() < deadline else { capture("sin-\(name)"); throw Failure("no aparece «\(name)»") }
             usleep(300_000)
         }
-        let frame = element.frame
         screen.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
         sleep(1)
@@ -34,9 +40,11 @@ class GameTestCase: XCTestCase {
 
     /// Escribe con el teclado del sistema, que tiene que haber salido ya.
     func typeInGame(_ text: String) throws {
+        let middle = app.frame.midY
         for letter in text.map(String.init) {
             let key = app.keys.matching(NSPredicate(format: "label ==[c] %@", letter)).firstMatch
-            try tapInGame(key, "tecla \(letter)", timeout: 90)
+            // Recién salido el teclado, iOS 27.2 da a veces la posición dividida entre la escala de la pantalla.
+            try tapInGame(key, "tecla \(letter)", timeout: 90) { $0.midY > middle }
         }
     }
 

@@ -15,7 +15,9 @@ final class RenPyTests: TemporaryFolderTestCase {
         let catalog = RenPyEngineCatalog.bundled
         XCTAssertFalse(catalog.engines.isEmpty, "La app no lleva motores")
         let newest = try XCTUnwrap(catalog.engines.first).version
-        for (line, expectedMajor) in [("(7, 4, 11, 2266)", "7."), ("(8, 3, 2, 24090902)", "8.")] {
+        // GitHub Actions prueba los demás motores en una app con solo dos versiones de Ren'Py.
+        for (line, expectedMajor) in [("(7, 4, 11, 2266)", "7."), ("(8, 3, 2, 24090902)", "8.")]
+        where catalog.engines.contains(where: { $0.version.hasPrefix(expectedMajor) }) {
             try write("renpy/__init__.py", "version_tuple = \(line)")
             let chosen = try XCTUnwrap(catalog.engine(for: folder, preferred: nil)).version
             XCTAssertTrue(chosen.hasPrefix(expectedMajor), "\(line) -> \(chosen)")

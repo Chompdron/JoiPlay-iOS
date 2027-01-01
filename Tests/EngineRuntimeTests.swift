@@ -71,12 +71,23 @@ final class EngineRuntimeTests: TemporaryFolderTestCase {
     }
 
     func testGodotKeepsTheGameOverrides() {
-        let text = GodotWorkspace.overrides(major: 4, log: URL(fileURLWithPath: "/a/godot.log"), own: "suelto=1\n[display]\nancho=2")
+        let text = GodotWorkspace.overrides(major: 4, log: URL(fileURLWithPath: "/a/godot.log"),
+                                            own: "suelto=1\n[display]\nancho=2", compatibility: false)
         // Lo que no tiene sección tiene que ir antes que la primera.
         XCTAssertTrue(text.hasPrefix("_custom_features="))
         XCTAssertTrue(text.contains("suelto=1\n[display]\nancho=2"))
         XCTAssertTrue(text.contains("[debug]") && text.contains("log_path=\"/a/godot.log\""))
-        XCTAssertTrue(GodotWorkspace.overrides(major: 3, log: folder, own: nil).contains("[logging]"))
+        XCTAssertFalse(text.contains("[rendering]"))
+        XCTAssertTrue(GodotWorkspace.overrides(major: 3, log: folder, own: nil, compatibility: false).contains("[logging]"))
+    }
+
+    func testGodotCompatibilityWinsOverTheGame() throws {
+        let game = "[rendering]\nrenderer/rendering_method=\"mobile\""
+        let text = GodotWorkspace.overrides(major: 4, log: folder, own: game, compatibility: true)
+        let (own, last) = (try XCTUnwrap(text.range(of: game)), try XCTUnwrap(text.range(of: "rendering_method=\"gl_compatibility\"")))
+        XCTAssertLessThan(own.upperBound, last.lowerBound)
+        XCTAssertTrue(text.contains("renderer/rendering_method.mobile=\"gl_compatibility\""))
+        XCTAssertTrue(GodotWorkspace.overrides(major: 3, log: folder, own: nil, compatibility: true).contains("driver_name=\"GLES2\""))
     }
 
     func testGodotKeys() {

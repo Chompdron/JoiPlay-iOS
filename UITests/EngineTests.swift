@@ -37,7 +37,8 @@ final class EngineTests: GameTestCase {
             XCTAssertTrue(text.waitForExistence(timeout: 60), "no se ve el error")
             capture("\(id)-1-aviso")
             XCTAssertTrue(text.label.contains("JoiPlay/RTP/RPGXP"), "no explica que falta el RTP: \(text.label)")
-            try tapInGame("Cerrar")
+            // Al tocar fuera de un aviso, XCTest lo cierra antes por su cuenta.
+            app.alerts.buttons["Cerrar"].firstMatch.tap()
             try checkQuit(id)
         }
     }

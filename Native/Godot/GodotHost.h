@@ -10,10 +10,13 @@ extern "C" {
 #endif
 
 /// Arranca el motor y lee los ajustes del juego. Devuelve 0 si puede empezar.
-/// - argv[0]: ejecutable del juego en el ordenador. Su carpeta pasa a ser la de trabajo.
+/// - executable: ejecutable que el motor cree ser. Abre el paquete `.pck` que se llame igual y el
+///   `override.cfg` de su carpeta. No hace falta que exista.
+/// - gameDir: la carpeta del juego, que pasa a ser la de trabajo.
 /// - userDir: carpeta de `user://`, donde los juegos guardan las partidas.
 /// - quit: se llama una sola vez, cuando el juego pide cerrarse.
-int joi_godot_setup(int argc, char **argv, const char *userDir, const char *cacheDir, void (*quit)(void));
+int joi_godot_setup(const char *executable, const char *gameDir, const char *userDir, const char *cacheDir,
+		void (*quit)(void));
 
 /// El UIViewController que enseña el juego. Empieza a cargar cuando se activa.
 void *joi_godot_view_controller(void);

@@ -10,6 +10,7 @@
 #import <AVFoundation/AVFoundation.h>
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
+#import <unistd.h>
 
 #if GODOT_VERSION >= 40500
 #define GameView GDTView
@@ -121,6 +122,7 @@ void engine_plugins_deinitialize() {}
 
 static NSString *user_folder;
 static NSString *cache_folder;
+static NSString *executable;
 
 /// El motor pregunta aquí dónde está Documentos para usarla como `user://`. Al definir la función
 /// dentro del marco, sus llamadas llegan a esta y cada juego tiene su carpeta.
@@ -136,6 +138,19 @@ extern "C" NSArray<NSString *> *NSSearchPathForDirectoriesInDomains(NSSearchPath
 		[paths addObject:url.path];
 	}
 	return paths;
+}
+
+/// Lo mismo con su ejecutable, que es la única forma de abrir un paquete: desde la 4.6, las bibliotecas
+/// oficiales no admiten `--main-pack` ni `--path`.
+extern "C" int _NSGetExecutablePath(char *buffer, uint32_t *size) {
+	const char *path = (executable ?: NSBundle.mainBundle.executablePath).fileSystemRepresentation;
+	uint32_t needed = (uint32_t)strlen(path) + 1;
+	if (*size < needed) {
+		*size = needed;
+		return -1;
+	}
+	memcpy(buffer, path, needed);
+	return 0;
 }
 
 // MARK: - Cambios en el motor
@@ -206,20 +221,28 @@ static void observe_audio_interruptions() {
 
 // MARK: - Funciones para JoiPlay
 
-int joi_godot_setup(int argc, char **argv, const char *userDir, const char *cacheDir, void (*quit)(void)) {
+int joi_godot_setup(const char *executablePath, const char *gameDir, const char *userDir, const char *cacheDir, void (*quit)(void)) {
+	executable = @(executablePath);
 	user_folder = @(userDir);
 	cache_folder = @(cacheDir);
 	on_quit = quit;
 	patch_engine();
 
+	// El motor guarda los punteros: no se liberan.
+	static char *argv[] = { strdup(executablePath), nullptr };
 #if GODOT_VERSION >= 40000
-	int code = engine_main(argc, argv);
+	int code = engine_main(1, argv);
 #else
-	int code = engine_main(argc, argv, String::utf8(userDir), String::utf8(cacheDir));
+	int code = engine_main(1, argv, String::utf8(userDir), String::utf8(cacheDir));
 #endif
 	if (code != 0) {
 		return code;
 	}
+
+	// El paquete ya está abierto. El juego busca sus archivos sueltos al lado del ejecutable o en la
+	// carpeta de trabajo, que en el ordenador son la suya.
+	chdir(gameDir);
+	executable = [@(gameDir) stringByAppendingPathComponent:@"juego"];
 
 	game = [[GameViewController alloc] init];
 #if GODOT_VERSION >= 40500
