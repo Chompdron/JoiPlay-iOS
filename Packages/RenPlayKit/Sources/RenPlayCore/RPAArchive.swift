@@ -294,6 +294,8 @@ enum PickleValue: Sendable {
     case bytes(Data)
     case list([PickleValue])
     case dict([(PickleValue, PickleValue)])
+    /// A class or function, as "module name". It is only ever called by `PickleDecoder.call`.
+    case global(String)
 
     var asString: String? {
         switch self {
@@ -324,6 +326,24 @@ enum PickleDecoder {
     private static let maxStackDepth = 100_000
     private static let maxLineBytes = 64 * 1024
     private static let maxScalarBytes = RPAArchive.maxPrefixBytes
+
+    /// Python 3 has no opcode for bytes in protocol 2, the one rpatool and other mod tools use, so it
+    /// writes them as a call: `bytes()` when empty and `_codecs.encode(text, "latin1")` otherwise.
+    private static func call(_ function: PickleValue, _ arguments: [PickleValue]) throws -> PickleValue {
+        guard case .global(let name) = function else { throw RPAError.corruptIndex }
+        switch name {
+        case "__builtin__ bytes", "builtins bytes":
+            guard arguments.isEmpty else { break }
+            return .bytes(Data())
+        case "_codecs encode":
+            guard case .string(let text)? = arguments.first,
+                  let bytes = text.data(using: .isoLatin1) else { break }
+            return .bytes(bytes)
+        default:
+            break
+        }
+        throw RPAError.corruptIndex
+    }
 
     static func decode(_ data: Data) throws -> PickleValue {
         var pos = 0
@@ -476,6 +496,19 @@ enum PickleDecoder {
             switch op {
             case 0x80: // PROTO
                 _ = try readByte()
+            case 0x63: // GLOBAL 'c'
+                let module = try readLine()
+                try push(.global(module + " " + readLine()))
+            case 0x93: // STACK_GLOBAL
+                guard stack.count >= 2,
+                      let name = stack.removeLast().asString,
+                      let module = stack.removeLast().asString else { throw RPAError.corruptIndex }
+                try push(.global(module + " " + name))
+            case 0x52: // REDUCE 'R'
+                guard stack.count >= 2, case .list(let arguments) = stack.removeLast() else {
+                    throw RPAError.corruptIndex
+                }
+                try push(try call(stack.removeLast(), arguments))
             case 0x95: // FRAME
                 _ = try readUInt64LE()
             case 0x2E: // STOP '.'

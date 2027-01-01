@@ -99,15 +99,17 @@ final class RenPyTests: TemporaryFolderTestCase {
 
     // MARK: Archivos .rpa
 
-    /// RPA-3.0 generado con Python: extra/hola.txt («hola») y script.rpyc («datos»).
-    private let archive = Data(base64Encoded: "UlBBLTMuMCAwMDAwMDAwMDAwMDAwMDJiIDEyMzRhYmNkCmhvbGFkYXRvc3ica2CqLWTQiOBjYGBIrSgpStTPyM9J1CupKClkjC1k8nq/2kTI6ySQSI6PTyrNzCnJzIuP50qqLEkt5ipk1gwqZGkvZE2M4AZqL04uyiwo0SsqqEwuZIstZPd6DdJ7AkhkABVxJJbqAQBz2yOQ")!
+    /// RPA-3.0 generado con Python 3 y protocolo 2, como rpatool: extra/hola.txt («hola»), script.rpyc
+    /// («datos») y extra/partido.txt («ñandu», con el principio guardado en el índice).
+    private let archive = Data(base64Encoded: "UlBBLTMuMCAwMDAwMDAwMDAwMDAwMDJkIDEyMzRhYmNkCmhvbGFkYXRvc2R1eNprYKotZNCI4GNgYEitKClK1M/Iz0nUK6koKWSMLWTyer/aRMjrJJBIjo9PKs3MKcnMi4/nSqosSS3mKmTWDCpkaS9kTYzgBmovTi7KLCjRKyqoTC5kiy1k93oN0nsCSGQAFXEkRgjC7ShILCrJTMkHW8MZW8jl9Qyk9DTYmuT8lNTkYq7UPBCDq5A7gg2o7XDzoY2JeYU8YE5OItAVhoW8bYV8QYX87YUCiaV6AIkPQT8=")!
 
     func testUnpacksWithoutTheEngine() throws {
         try write("game/archivo.rpa", data: archive)
         try write("game/script.rpyc", "suelto")
         let result = RenPyArchives.unpack(game, deletingArchives: false) { _, _ in }
-        XCTAssertEqual(result, RenPyArchives.Result(unpacked: 1, failed: 0, unreadable: []))
+        XCTAssertEqual(result, RenPyArchives.Result(unpacked: 2, failed: 0, unreadable: []))
         XCTAssertEqual(try String(contentsOf: folder.appendingPathComponent("game/extra/hola.txt"), encoding: .utf8), "hola")
+        XCTAssertEqual(try String(contentsOf: folder.appendingPathComponent("game/extra/partido.txt"), encoding: .utf8), "ñandu")
         XCTAssertEqual(try String(contentsOf: folder.appendingPathComponent("game/script.rpyc"), encoding: .utf8), "suelto")
         XCTAssertTrue(exists("game/archivo.rpa"))
     }
@@ -117,7 +119,7 @@ final class RenPyTests: TemporaryFolderTestCase {
         try write("game/raro.rpa", "FORMATO-PROPIO 123")
         try write("game/nota_rpa.txt")
         let result = RenPyArchives.unpack(game, deletingArchives: true) { _, _ in }
-        XCTAssertEqual(result, RenPyArchives.Result(unpacked: 2, failed: 0, unreadable: ["raro.rpa"]))
+        XCTAssertEqual(result, RenPyArchives.Result(unpacked: 3, failed: 0, unreadable: ["raro.rpa"]))
         XCTAssertFalse(exists("game/archivo.rpa"))
         XCTAssertTrue(exists("game/raro.rpa"))
         XCTAssertTrue(exists("game/nota_rpa.txt"))

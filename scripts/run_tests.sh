@@ -11,6 +11,12 @@ scripts/fetch_engines.sh --demo "$@"
 # Los motores publicados son solo para iPhone. El simulador de un Mac con Apple Silicon ejecuta el
 # mismo código arm64: basta con declarar su plataforma y volver a firmarlos. build_ipa.sh los
 # descarga de nuevo, así que estas copias nunca acaban en el .ipa.
+# MetalANGLE es la excepción: lleva dentro sombreadores compilados solo para iPhone, así que se usa
+# la versión para simulador de la misma publicación oficial.
+unzip -q -o Vendor/.cache/MetalANGLE.framework.ios.simulator.zip -d Vendor/Frameworks
+angle=Vendor/Frameworks/MetalANGLE.framework/MetalANGLE
+xcrun lipo "$angle" -thin arm64 -output "$angle.arm64"
+mv "$angle.arm64" "$angle"
 for framework in Vendor/Frameworks/*.framework; do
     binary="$framework/$(basename "$framework" .framework)"
     xcrun vtool -set-build-version iossim 15.0 26.0 -replace -output "$binary.sim" "$binary"
@@ -25,6 +31,7 @@ xcrun simctl boot "$simulator" 2>/dev/null || true
 
 rm -rf dist/unitarias.xcresult dist/juego.xcresult dist/capturas dist/registros
 mkdir -p dist
+touch build/inicio 2>/dev/null || { mkdir -p build; touch build/inicio; }
 common=(-project JoiPlayiOS.xcodeproj -scheme JoiPlayiOS -destination "id=$simulator"
         -derivedDataPath build/tests -parallel-testing-enabled NO)
 xcodebuild build-for-testing -quiet "${common[@]}"
@@ -43,6 +50,9 @@ xcodebuild test-without-building "${common[@]}" -only-testing:JoiPlayUITests \
 xcrun xcresulttool export attachments --path dist/juego.xcresult --output-path dist/capturas || true
 data="$(xcrun simctl get_app_container "$simulator" net.joiplay.ios data)"
 cp -R "$data/Library/Application Support/logs" dist/registros || true
+# Si falla el servicio gráfico del simulador, su informe queda en el Mac.
+find ~/Library/Logs/DiagnosticReports -newer build/inicio \( -name '*Metal*' -o -name 'JoiPlay*' \) \
+    -exec cp {} dist/registros/ \; 2>/dev/null || true
 for log in dist/registros/*/renplay_session.log; do
     echo "== $log"
     tail -n 20 "$log" || true

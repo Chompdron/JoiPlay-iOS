@@ -3,6 +3,8 @@
 d3289ec48c54bfd0c78981c1deb0a14268810384e339cc2093d994564593dfd7  MetalANGLE.framework.zip
 e92328810e3bac1250da2bb46a765134854c37a6eb3435da4671ded274fb0f51  engines-manifest.json
 3976b369cafd21e51b81f84bedd17796f3ecf65f76f17c4fc99222e8d06ac40a  TheQuestionDemo.zip
+# Solo para las pruebas: release gles3-0.0.8 de github.com/kakashidinho/metalangle.
+63ff063bf7825e2da9a01eda981067eb4eacd42e202c86f448541d2c5bd564a9  MetalANGLE.framework.ios.simulator.zip
 217148635d720d387284e18dc351cd498c1e2165232138549a3d39ed74803e47  renpy-7.5.3-engine.zip
 b06e6655af3d585c69507db31b5397f556897d3688175040875aea1d0ef6fff8  renpy-7.5.3-framework.zip
 29f8de725d0e167d0844a0459126f00f63526c3aafb56c9b981dd591bd28484b  renpy-7.6.3-engine.zip

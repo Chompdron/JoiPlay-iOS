@@ -18,12 +18,14 @@ final class PlayTests: XCTestCase {
             let row = app.buttons[name]
             if index == 0 { XCTAssertTrue(row.waitForExistence(timeout: 10)); capture("2-juego") }
             row.tap()
-            XCTAssertTrue(app.navigationBars.buttons.firstMatch.waitForExistence(timeout: 10))
+            // En el iPhone plegable el botón de volver y las pestañas están en una barra lateral.
+            let back = app.buttons["BackButton"].firstMatch
+            XCTAssertTrue(back.waitForExistence(timeout: 10))
             capture("\(index + 3)-\(name)")
-            app.navigationBars.buttons.firstMatch.tap()
+            back.tap()
         }
         for (index, name) in ["Motores", "Ajustes"].enumerated() {
-            app.tabBars.buttons[name].tap()
+            app.buttons[name].firstMatch.tap()
             XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 10))
             capture("\(index + 6)-\(name)")
         }
@@ -92,7 +94,7 @@ final class PlayTests: XCTestCase {
         let deadline = Date(timeIntervalSinceNow: timeout)
         var log = ""
         // No tiene sentido esperar más si la app se ha cerrado o el juego ha dado un error.
-        while Date() < deadline, app.state != .notRunning, !log.contains("Traceback (most recent call last)") {
+        while Date() < deadline, app.state != .notRunning, !log.contains("an uncaught exception occurred") {
             log = (try? Data(contentsOf: file)).map { String(decoding: $0, as: UTF8.self) } ?? ""
             if log.components(separatedBy: "PRUEBA frase").count > count { return }
             usleep(300_000)

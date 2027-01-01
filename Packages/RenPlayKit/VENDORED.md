@@ -6,6 +6,7 @@ Cambios respecto al original:
 
 - `Package.swift`: solo declara las dos bibliotecas que usa JoiPlay. La app enlaza e incrusta MetalANGLE, no el paquete.
 - `RenPlayBridge.h` y `RenPlayBridge.m`: función nueva `renplay_send_key_event`, que pulsa o suelta una tecla por separado para poder mantenerla desde el mando en pantalla. `renplay_send_key_press` ahora la usa.
+- `RPAArchive.swift`: lee también los índices creados con Python 3 y protocolo 2 (rpatool y otras herramientas de mods).
 - Finales de línea LF en todos los archivos.
 
 Fuera del paquete también vienen de RenPlay, adaptados, `RenPyLauncher.swift`, `GameOverlayHUD.swift`, `engine_main.py` y `99renplay_overrides.rpy`.

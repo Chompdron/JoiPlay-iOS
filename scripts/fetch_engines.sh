@@ -2,12 +2,14 @@
 # Descarga a Vendor/ los motores Ren'Py precompilados y comprueba su SHA-256 con engines.lock.
 #
 # Uso: scripts/fetch_engines.sh [--demo] [versiones...]   ("all" = todas las de engines.lock)
-# Con --demo descarga también en Vendor/.cache el juego que usan las pruebas.
+# Con --demo descarga también en Vendor/.cache lo que usan las pruebas: un juego y el MetalANGLE
+# para simulador.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LOCK="$ROOT/engines.lock"
 BASE_URL="https://github.com/Cat-Ling/RenPlay/releases/download/engines-v1"
+METALANGLE_URL="https://github.com/kakashidinho/metalangle/releases/download/gles3-0.0.8"
 FW_DIR="$ROOT/Vendor/Frameworks"
 ENG_DIR="$ROOT/Vendor/Engines"
 CACHE="${ENGINE_CACHE:-$ROOT/Vendor/.cache}"
@@ -33,7 +35,7 @@ sha256() {
 }
 
 fetch() {
-    local name="$1" expected file
+    local name="$1" url="${2:-$BASE_URL}" expected file
     expected="$(awk -v n="$name" '$2 == n { print $1 }' "$LOCK")"
     if [ -z "$expected" ]; then
         echo "error: $name no está en engines.lock" >&2
@@ -41,7 +43,7 @@ fetch() {
     fi
     file="$CACHE/$name"
     if [ ! -f "$file" ] || [ "$(sha256 "$file")" != "$expected" ]; then
-        curl -fsSL --retry 3 "$BASE_URL/$name" -o "$file.part"
+        curl -fsSL --retry 3 "$url/$name" -o "$file.part"
         if [ "$(sha256 "$file.part")" != "$expected" ]; then
             rm -f "$file.part"
             echo "error: el SHA-256 de $name no coincide con engines.lock" >&2
@@ -55,7 +57,10 @@ fetch() {
 echo "Motores: ${VERSIONS[*]}"
 fetch MetalANGLE.framework.zip
 fetch engines-manifest.json
-if [ "$DEMO" = 1 ]; then fetch TheQuestionDemo.zip; fi
+if [ "$DEMO" = 1 ]; then
+    fetch TheQuestionDemo.zip
+    fetch MetalANGLE.framework.ios.simulator.zip "$METALANGLE_URL"
+fi
 unzip -q -o "$CACHE/MetalANGLE.framework.zip" -d "$FW_DIR"
 for v in "${VERSIONS[@]}"; do
     fetch "renpy-$v-framework.zip"
