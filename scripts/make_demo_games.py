@@ -45,6 +45,7 @@ with tempfile.TemporaryDirectory() as temporary:
             compiled.unlink()
     (source / "game/testcases.rpy").unlink(missing_ok=True)
     (source / "game/zz_prueba.rpy").write_text(PROBE, encoding="utf-8")
+    shutil.copy(Path(__file__).with_name("prueba.webm"), source / "game")
     for engine in engines:
         version = Path(engine).stem
         game = "demo-" + version

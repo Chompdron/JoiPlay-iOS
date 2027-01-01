@@ -3,6 +3,7 @@
 # Necesita un Mac con Apple Silicon. Deja en dist/ los resultados y las capturas.
 #
 # Uso: scripts/run_tests.sh [versiones de Ren'Py...]   (las mismas que fetch_engines.sh)
+# Con SOLO="testScreens ..." ejecuta esas pruebas de PlayTests y no todas.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -44,7 +45,15 @@ xcrun simctl bootstatus "$simulator" -b >/dev/null
 xcrun simctl install "$simulator" build/tests/Build/Products/Debug-iphonesimulator/JoiPlay.app
 data="$(xcrun simctl get_app_container "$simulator" net.joiplay.ios data)"
 python3 scripts/make_demo_games.py "$data" Vendor/.cache/TheQuestionDemo.zip Vendor/Engines/*.zip
-xcodebuild test-without-building "${common[@]}" -only-testing:JoiPlayUITests \
+# La primera vez que sale el teclado, iOS lo tapa con una explicación.
+xcrun simctl spawn "$simulator" defaults write com.apple.keyboard.preferences \
+    DidShowContinuousPathIntroduction -bool true || true
+chosen=(-only-testing:JoiPlayUITests)
+if [[ -n "${SOLO:-}" ]]; then
+    chosen=()
+    for name in $SOLO; do chosen+=("-only-testing:JoiPlayUITests/PlayTests/$name"); done
+fi
+xcodebuild test-without-building "${common[@]}" "${chosen[@]}" \
     -resultBundlePath dist/juego.xcresult || status=1
 
 xcrun xcresulttool export attachments --path dist/juego.xcresult --output-path dist/capturas || true

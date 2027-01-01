@@ -853,7 +853,7 @@ static UIButton *renplay_make_kbd_pill(NSString *title, void (^handler)(UIButton
         renplay_enqueue_key_event(@"K:RETURN");
     });
 
-    UIButton *closeBtn = renplay_make_kbd_pill(@"Close", ^(UIButton *b) {
+    UIButton *closeBtn = renplay_make_kbd_pill(@"Cerrar", ^(UIButton *b) {
         (void)b;
         renplay_set_keyboard_visible(NO, YES);
     });
