@@ -13,6 +13,11 @@ init -1800 python hide:
     if _jp_os.path.isdir(_jp_common) and _jp_common not in config.searchpath:
         config.searchpath.append(_jp_common)
 
+    # Al girar el móvil, Ren'Py 8.4 borra las texturas pero sigue usando las imágenes que tenía en
+    # memoria, que se ven negras. Ren'Py 8.5 ya las vuelve a cargar todas.
+    if tuple(renpy.version_tuple[:2]) == (8, 4):
+        renpy.display.im.Cache.clear_variable_size = renpy.display.im.Cache.clear
+
 # Lo que hace z_joi_patch.rpy en Android: hay juegos que consultan quick_menu sin definirla.
 init -1 python:
     quick_menu = True

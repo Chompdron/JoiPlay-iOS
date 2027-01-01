@@ -40,24 +40,32 @@ final class PlayTests: XCTestCase {
         }
     }
 
+    /// Gira el móvil en plena partida: el juego tiene que ocupar la pantalla y conservar las imágenes.
+    func testRotatingKeepsThePicture() throws {
+        defer { XCUIDevice.shared.orientation = .portrait }
+        for version in try versions() {
+            XCTContext.runActivity(named: "Girar con Ren'Py \(version)") { _ in
+                do {
+                    XCUIDevice.shared.orientation = .portrait
+                    try setOrientation("any", of: version)
+                    try start(version)
+                    capture("\(version)-4-vertical")
+                    XCUIDevice.shared.orientation = .landscapeLeft
+                    sleep(3)
+                    check(capture("\(version)-5-girado"), version)
+                } catch { XCTFail("Ren'Py \(version): \(error)") }
+            }
+            app.terminate()
+        }
+    }
+
     /// El panel de dentro del juego: guardar, salir y abrir esa partida desde JoiPlay.
     func testPanelSavesAndQuits() throws {
         let version = try XCTUnwrap(versions().last)
         let folder = try gameFolder(version)
         // En vertical, los puntos del juego y los de la pantalla del simulador son los mismos.
-        let settings = folder.appendingPathComponent("settings.json")
-        let original = try Data(contentsOf: settings)
-        defer { try? original.write(to: settings) }
-        try JSONSerialization.data(withJSONObject: ["renpy": [
-            "renpy_engine": ["string": version], "renpy_orientation": ["string": "portrait"],
-        ]]).write(to: settings)
-
-        openApp()
-        let card = app.buttons["Jugar a Demo \(version)"]
-        XCTAssertTrue(card.waitForExistence(timeout: 20))
-        card.tap()
-        try waitForPhrases(1, of: version, timeout: 120)
-        sleep(3)
+        try setOrientation("portrait", of: version)
+        try start(version)
         for phrase in 2...3 {
             screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             try waitForPhrases(phrase, of: version, timeout: 20)
@@ -148,14 +156,29 @@ final class PlayTests: XCTestCase {
         if notice.waitForExistence(timeout: 2) { notice.tap() }
     }
 
-    private func play(_ version: String) throws {
+    /// Abre el juego y espera a que se vea la primera frase.
+    private func start(_ version: String) throws {
         openApp()
         let card = app.buttons["Jugar a Demo \(version)"]
         guard card.waitForExistence(timeout: 20) else { throw Failure("no está en la biblioteca") }
         card.tap()
         // La primera vez se descomprime el motor y se compila el juego.
         try waitForPhrases(1, of: version, timeout: 180)
-        sleep(4)
+        sleep(3)
+    }
+
+    /// Cambia cómo se gira la pantalla con este juego hasta que acabe la prueba.
+    private func setOrientation(_ orientation: String, of version: String) throws {
+        let settings = try gameFolder(version).appendingPathComponent("settings.json")
+        let original = try Data(contentsOf: settings)
+        addTeardownBlock { try? original.write(to: settings) }
+        try JSONSerialization.data(withJSONObject: ["renpy": [
+            "renpy_engine": ["string": version], "renpy_orientation": ["string": orientation],
+        ]]).write(to: settings)
+    }
+
+    private func play(_ version: String) throws {
+        try start(version)
         check(capture("\(version)-1-fondo"), version)
         for phrase in 2...6 {
             screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
@@ -226,7 +249,7 @@ final class PlayTests: XCTestCase {
     private func capture(_ name: String) -> Look {
         let image = XCUIScreen.main.screenshot().image
         let attachment = XCTAttachment(image: image)
-        attachment.name = name
+        attachment.name = name.replacingOccurrences(of: ".", with: "_")
         attachment.lifetime = .keepAlways
         add(attachment)
 
