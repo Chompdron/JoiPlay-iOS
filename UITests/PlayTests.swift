@@ -275,8 +275,9 @@ final class PlayTests: GameTestCase {
 
     private func play(_ version: String) throws {
         try start(version)
-        XCTAssertTrue(try waitForPhrases(1, of: version, timeout: 5).contains("PRUEBA tilde"),
-                      "Ren'Py \(version): no encuentra la imagen con tilde")
+        let log = try waitForPhrases(1, of: version, timeout: 5)
+        XCTAssertTrue(log.contains("PRUEBA tilde"), "Ren'Py \(version): no encuentra la imagen con tilde")
+        XCTAssertTrue(log.contains("PRUEBA sin voces"), "Ren'Py \(version): pide las voces del sistema al arrancar")
         check(capture("\(version)-1-fondo"), version)
         for phrase in 2...6 {
             tapScreen()

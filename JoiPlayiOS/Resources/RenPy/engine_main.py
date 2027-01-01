@@ -579,6 +579,35 @@ def _load_script_patches():
     return patches
 
 
+def _speak_on_demand(engine_voice):
+    """
+    Ren'Py 8.6 lists all the voices of the system before the game starts, even if it never speaks. iOS needs
+    more than a second for that, and minutes when it is busy.
+    """
+    class AppleTTS(object):
+        voice = None
+
+        def wake(self):
+            if self.voice is None:
+                self.voice = engine_voice()
+            return self.voice
+
+        def speak(self, text):
+            self.wake().speak(text)
+
+        def get_tts_voices(self):
+            return self.wake().get_tts_voices()
+
+        def is_speaking(self):
+            return self.voice is not None and self.voice.is_speaking()
+
+        def stop(self):
+            if self.voice is not None:
+                self.voice.stop()
+
+    return AppleTTS
+
+
 def _install_joiplay_settings(renpy_mod):
     """Settings that the engine reads before running any script; see 99joiplay_settings.rpy."""
     if os.environ.get("RENPY_RECOMPILE") == "1":
@@ -595,6 +624,10 @@ def _install_joiplay_settings(renpy_mod):
         return walkdir
 
     _compat_wrap(renpy_mod.loader, "walkdir", join_accents)
+
+    tts = renpy_mod.display.tts
+    if hasattr(getattr(tts, "AppleTTS", None), "get_tts_voices"):
+        _compat_wrap(tts, "AppleTTS", _speak_on_demand)
 
     # Ren'Py looks for the Live2D functions inside the executable of the app, and here they are in a
     # framework of their own.

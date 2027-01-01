@@ -12,7 +12,8 @@ from pathlib import Path
 import make_engine_games
 
 # Apunta en el registro por dónde va el juego, para que la prueba sepa si responde a los toques, y si
-# encuentra una imagen con tilde y lee un texto con tildes. Abre un enlace en la séptima frase.
+# encuentra una imagen con tilde y lee un texto con tildes, y si empieza sin pedir las voces del sistema.
+# Abre un enlace en la séptima frase.
 PROBE = '''
 init 1000 python:
     _joiplay_phrases = []
@@ -22,6 +23,8 @@ init 1000 python:
 
     def _joiplay_say(event, interact=True, **kwargs):
         if event == "show" and interact:
+            if not hasattr(renpy.display.tts.platform_tts, "voices"):
+                print("PRUEBA sin voces")
             print("PRUEBA frase")
             _joiplay_phrases.append(1)
             if len(_joiplay_phrases) == 7:
