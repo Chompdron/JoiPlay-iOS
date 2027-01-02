@@ -76,9 +76,13 @@ final class EngineTests: GameTestCase {
             try waitForColor(id, "1-verde") { $0.share(green: true) }
             try press("Botón L")
             try waitForColor(id, "2-azul") { $0.share(blue: true) }
-            try tapInGame("Menú del juego")
-            try tapInGame("Teclado")
-            try typeInGame("a")
+            // En un Mac saturado, iOS pierde a veces la conexión con su propio teclado y lo cierra
+            // (`_UIRemoteKeyboards queue_failedConnection:`): se vuelve a abrir, como haría cualquiera.
+            for attempt in 1...3 {
+                try tapInGame("Menú del juego")
+                try tapInGame("Teclado")
+                do { try typeInGame("a"); break } catch { if attempt == 3 { throw error } }
+            }
             try waitForColor(id, "3-rojo") { $0.share(red: true) }
             // Ruffle funciona en una página web: al salir se vuelve a la biblioteca.
             try tapInGame("Menú del juego")

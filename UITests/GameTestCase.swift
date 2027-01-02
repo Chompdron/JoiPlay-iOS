@@ -25,9 +25,10 @@ class GameTestCase: XCTestCase {
         let deadline = Date(timeIntervalSinceNow: timeout)
         var frame = CGRect.null
         while true {
-            if element.exists {
+            // Con `exists` y `frame` son dos consultas, y entre una y otra puede desaparecer.
+            if let now = try? element.snapshot().frame {
                 let last = frame
-                frame = element.frame
+                frame = now
                 if isReady(frame), frame == last || Date() > deadline { break }
             }
             guard Date() < deadline else { capture("sin-\(name)"); throw Failure("no aparece «\(name)»") }
